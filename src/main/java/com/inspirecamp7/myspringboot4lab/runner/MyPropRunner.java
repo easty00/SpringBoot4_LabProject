@@ -1,5 +1,6 @@
 package com.inspirecamp7.myspringboot4lab.runner;
 
+import com.inspirecamp7.myspringboot4lab.config.MyEnvironment;
 import com.inspirecamp7.myspringboot4lab.properties.MyPropProperties;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
@@ -21,10 +22,14 @@ public class MyPropRunner implements ApplicationRunner {
     @Autowired
     MyPropProperties properties;
 
+    @Autowired
+    MyEnvironment environment;
+
     Logger logger = LoggerFactory.getLogger(MyPropRunner.class);
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
+        logger.debug("현재 MODE {}" , environment);
         logger.debug("환경변수 myprop.username : {}" , myPropName);
         logger.debug("환경변수 myprop.port : {}" , myPropPort);
 
