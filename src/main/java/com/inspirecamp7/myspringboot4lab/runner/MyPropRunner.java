@@ -25,8 +25,8 @@ public class MyPropRunner implements ApplicationRunner {
 
     @Override
     public void run(ApplicationArguments args) throws Exception {
-        System.out.println("환경변수 myprop.username : " + myPropName);
-        System.out.println("환경변수 myprop.port : " + myPropPort);
+        logger.debug("환경변수 myprop.username : {}" , myPropName);
+        logger.debug("환경변수 myprop.port : {}" , myPropPort);
 
         logger.info("로거 MyPropProperties getUserName : {}" , properties.getUsername());
         logger.info("로거 MyPropProperties getPort : {}" , properties.getPort());
