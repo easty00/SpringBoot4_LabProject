@@ -8,6 +8,8 @@ import org.springframework.test.annotation.Rollback;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.LocalDate;
+import java.util.List;
+import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -54,21 +56,39 @@ class BookRepositoryTest {
     }
 
     @Test
+    @Transactional(readOnly = true)
     void  testFindByIsbn() {
 
+        Optional<Book> optionalBook = bookRepository.findByIsbn("9788956746425");
+
+        assertThat(optionalBook).isNotEmpty();
+        //Optional이 담고 있는 Book이 값을 가지고 있으면?
+        if(optionalBook.isPresent()) {
+            Book existBook = optionalBook.get();
+            assertThat(existBook.getIsbn()).isEqualTo("9788956746425");
+        }
+        optionalBook.ifPresent(book -> System.out.println(book.getTitle()));
+
     }
 
     @Test
+    @Transactional(readOnly = true)
     void  testFindByAuthor() {
+        List<Book> listBook = bookRepository.findByAuthor("박둘리");
+        assertThat(listBook).isNotEmpty();
+        assertThat(listBook.get(0).getAuthor()).isEqualTo("박둘리");
 
+        listBook.forEach(book -> System.out.println(book.getTitle()));
     }
 
     @Test
+    @Transactional
     void  testUpdateBook() {
 
     }
 
     @Test
+    @Transactional
     void  testDeleteBook() {
 
     }
