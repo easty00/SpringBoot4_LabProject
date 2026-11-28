@@ -83,13 +83,25 @@ class BookRepositoryTest {
 
     @Test
     @Transactional
+    @Rollback(value = false)
     void  testUpdateBook() {
+        Book book = bookRepository.findByIsbn("9788956746425").orElseGet(() -> new Book());
+        book.setPrice(30000);
+        assertThat(book.getPrice()).isEqualTo(30000);
 
     }
 
     @Test
     @Transactional
     void  testDeleteBook() {
+        Book existBook = bookRepository.findByIsbn("9788956746432")
+                .orElseThrow(() -> new RuntimeException("도서를 찾을 수 없습니다."));
+        assertThat(existBook.getIsbn()).isNotNull();
+
+        bookRepository.delete(existBook);
+
+        Optional<Book> optionalBook = bookRepository.findByIsbn("9788956746432");
+        assertThat(optionalBook).isEmpty();
 
     }
 
