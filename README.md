@@ -8,18 +8,23 @@
 | `src/main/java/.../myspringboot4lab/properties` | MyPropProperties - 설정값을 한 번에 묶어 받는 클래스 |
 | `src/main/java/.../myspringboot4lab/runner` | MyPropRunner - 앱이 켜진 직후 설정값을 로그로 찍는 러너 |
 | `src/main/java/.../myspringboot4lab/config` | MyEnvironment, ProdConfig, TestConfig - 빌더와 프로파일 |
+| `src/main/java/.../myspringboot4lab/entity` | Book - books 테이블과 짝인 엔티티 (실습2-1) |
+| `src/main/java/.../myspringboot4lab/repository` | BookRepository - 도서 저장, 조회 (실습2-1) |
+| `src/test/java/.../myspringboot4lab/repository` | BookRepositoryTest - 등록, 조회, 수정, 삭제 테스트 (실습2-1) |
 | `src/main/resources/application.properties` | 공통 설정 (myprop 값, 켤 프로파일) |
-| `src/main/resources/application-prod.properties` | prod 프로파일용 설정 (로그 레벨 INFO) |
+| `src/main/resources/application-prod.properties` | prod 프로파일용 설정 (로그 레벨 INFO, 실습2-1부터 MariaDB lab_db 연결) |
 | `src/main/resources/application-test.properties` | test 프로파일용 설정 (로그 레벨 DEBUG) |
 | `src/main/resources/banner.txt` | 실행할 때 나오는 배너 |
 | `.mvn/wrapper/maven-wrapper.properties` | 메이븐 버전을 3.9.11로 바꾼 파일 |
 | `images/lab1` | 실습1 캡처 (실습마다 폴더를 나눔) |
+| `images/lab2-1` | 실습2-1 캡처 |
 
 ## 실습 진행 현황
 
 | 실습 | 주제 | 상태 |
 |---|---|---|
 | 실습1 | 프로젝트 생성, 설정값, 프로파일, 로깅, jar 실행 (1-1 ~ 1-9) | 완료 |
+| 실습2-1 | Book 엔티티, BookRepository, 테스트 5개 (MariaDB lab_db, `lab_2-1` 브랜치) | 완료 |
 
 ---
 
@@ -389,5 +394,377 @@ java -jar -Dlogging.level.com.inspirecamp7.myspringboot4lab=warn .\target\MySpri
 - 실행 2는 포트를 안 줘서 8080으로 열린다. IntelliJ에서 켠 앱도 8080을 쓰니까 IntelliJ 쪽 앱도 꺼야 했다.
 - `-D`는 jar 이름 앞, `--`는 jar 이름 뒤에 쓴다. 명령은 띄어쓰기 하나로 뜻이 완전히 바뀐다.
 - `target` 폴더와 jar는 `.gitignore`에 들어 있어서 깃허브에 안 올라간다.
+
+</details>
+
+---
+
+### 2026-11-28 ~ 11-29 ::: [Spring Boot 실습2-1] Entity, Repository, 테스트 케이스 작성
+
+<details>
+<summary>실습2-1 펼쳐 보기</summary>
+
+- 브랜치 : `lab_2-1` (실습1 제출본은 `main`에 그대로 둠)
+- 파일
+  - 직접 작성 : `entity/Book.java`, `repository/BookRepository.java`, `src/test/.../repository/BookRepositoryTest.java`
+  - 수정 : `application-prod.properties` (MariaDB lab_db 연결), `application.properties` (켤 프로파일 test → prod)
+- 소요시간 : 약 __시간
+- 참고한 예제 (수업 레포 SpringBoot4_Project)
+  - `entity/Customer.java` : 엔티티
+  - `repository/CustomerRepository.java` : JpaRepository와 쿼리 메서드
+  - `src/test/.../repository/CustomerRepositoryTest.java` : 등록, 수정, 조회 테스트
+  - `application-prod.properties` 10~17번 줄 : 마리아DB 연결 설정
+  - TIL 2026-11-26 (마리아DB 동기화, 엔티티와 PK 자동 생성, 계정과 설정 빈칸), 2026-11-27 (레포지토리와 쿼리 메서드, Optional, 테스트 클래스, 테스트와 트랜잭션, 업데이트와 더티 체킹)
+
+#### 단계별 현황
+
+| 단계 | 내용 | 상태 |
+|---|---|---|
+| 준비 | `lab_2-1` 브랜치, MariaDB lab 계정 | 완료 |
+| DB 연결 | `application-prod.properties`에 lab_db 연결 설정 | 완료 |
+| 엔티티 | Book | 완료 |
+| 레포지토리 | BookRepository (findByIsbn, findByAuthor) | 완료 |
+| 테스트 | testCreateBook, testFindByIsbn, testFindByAuthor, testUpdateBook, testDeleteBook | 완료 |
+
+#### 테스트에 쓴 데이터 (과제 문서 표)
+
+| title | author | isbn | price | publishDate |
+|---|---|---|---|---|
+| 스프링 부트 입문 | 홍길동 | 9788956746425 | 30000 | 2025-05-07 |
+| JPA 프로그래밍 | 박둘리 | 9788956746432 | 35000 | 2025-04-30 |
+
+---
+
+#### 1. DB 준비 : lab_db와 lab 계정
+
+핵심 하나: 마리아DB(건물)에 DB(방)를 만들고, 계정(출입증)에 그 방 권한(열쇠)을 줘야 앱이 그 DB를 쓸 수 있다.
+
+![DB 목록](./images/lab2-1/01-show-databases-lab-db.png)
+
+- 사진 설명 : `show databases;`. `lab_db`는 수업 중에 이미 만들어 둔 상태였다. 계정은 아직 없었다.
+
+![lab 계정 스크립트](./images/lab2-1/02-gist-lab-account-script.png)
+
+- 사진 설명 : 과제에 같이 나온 lab 계정 스크립트. 수업 때 boot 계정을 만든 것(TIL 11/26 791번 줄)과 같은 순서이고, 이름만 lab이다.
+  - `CREATE USER 'lab'@'%' IDENTIFIED BY 'lab'` → 아이디 lab, 비밀번호 lab. `%`는 어느 컴퓨터에서 접속하든 허용한다는 뜻
+  - `GRANT ALL PRIVILEGES ON lab_db.* TO 'lab'@'%'` → lab_db 안의 모든 권한을 lab에게 준다
+  - `flush privileges` → 준 권한을 바로 적용한다
+
+![계정 목록](./images/lab2-1/03-select-user-lab-created.png)
+
+- 사진 설명 : `select user, host from user;`. `lab | %`가 생겼다. 다만 이 목록으로는 계정이 있다는 것만 보이고, 권한까지 들어갔는지는 안 보인다.
+
+![lab 계정으로 접속](./images/lab2-1/04-lab-login-use-lab-db.png)
+
+- 사진 설명 : 그래서 lab 계정으로 직접 들어가서 `use lab_db;` → `Database changed`. 권한까지 다 된 것이다.
+
+#### 헷갈렸던 것
+
+- 스크립트에 "root로 들어가라"는 말이 없는 줄 알았다. 1번 줄 `mysql -u root -p`가 바로 그 뜻이다. `-u root`는 root 사용자로, `-p`는 비밀번호를 물어보라는 뜻이다. 나는 root 비밀번호를 몰라서 관리자 권한 cmd에서 `-p` 없이 `mysql -u root`로 들어갔다.
+- `create database lab_db`는 이미 DB가 있어서 에러가 나도 괜찮다. 나머지 줄만 이어서 치면 된다.
+- 스크립트를 복사하면서 `MariaDB [mysql]> use lab_db;`처럼 앞의 안내 글자까지 쳐서 `ERROR 1064`가 났다. `>` 앞은 MariaDB가 보여 주는 글자라서 뒤의 명령만 친다.
+
+---
+
+#### 2. DB 연결 설정
+
+핵심 하나: 스프링은 DB 이름, 계정, 비밀번호를 스스로 모른다. properties에 적어 줘야 그 DB에 붙는다. 과제 문서에는 안 적혀 있지만 수업 때 강사님이 boot_db에 붙인 방식(TIL 11/27 44번 줄, 수업 레포 `application-prod.properties` 10~17번 줄)을 그대로 따랐다.
+
+```properties
+# application-prod.properties
+spring.datasource.url=jdbc:mariadb://${DB_HOST:127.0.0.1}:${DB_PORT:3306}/${DB_DATABASE:lab_db}
+spring.datasource.username=${DB_USERNAME:lab}
+spring.datasource.password=${DB_PASSWORD:lab}
+spring.datasource.driverClassName=org.mariadb.jdbc.Driver
+
+spring.jpa.hibernate.ddl-auto=update
+spring.jpa.show-sql=true
+spring.jpa.database-platform=org.hibernate.dialect.MariaDBDialect
+```
+
+```properties
+# application.properties
+spring.profiles.active=prod
+```
+
+| 줄 | 하는 일 |
+|---|---|
+| `url` | 어느 DB에 붙을지. `jdbc:mariadb://컴퓨터주소:포트/DB이름` 모양 |
+| `username`, `password` | 그 DB에 들어갈 계정과 비밀번호 |
+| `driverClassName` | 마리아DB와 대화하는 드라이버. pom.xml의 `mariadb-java-client` |
+| `ddl-auto=update` | 엔티티를 보고 테이블을 자동으로 만들고, 엔티티가 바뀌면 테이블도 고친다 |
+| `show-sql=true` | 하이버네이트가 만든 SQL을 콘솔에 찍는다. 테스트할 때 insert, update가 진짜 나갔는지 볼 수 있다 |
+| `database-platform` | 마리아DB 말투(방언)로 SQL을 만든다 |
+
+#### 원리
+
+- `${DB_HOST:127.0.0.1}` → 설정 빈칸이다. 밖(실행 구성, 환경 변수)에서 값이 들어오면 그 값을 쓰고, 없으면 `:` 뒤의 기본값을 쓴다. 빈칸 옆에 연필로 적어 둔 기본 답 같은 것이다.
+- **테스트는 IntelliJ 실행 구성에 넣은 값을 못 받는다.** 그래서 비밀번호 칸에 기본값이 없으면 테스트가 DB에 못 붙고 실패한다(TIL 11/27 562번 줄, 강사님도 `${DB_PASSWORD:boot}`로 기본값을 붙이셨다). 이번 과제는 테스트를 돌리는 거라 `${DB_PASSWORD:lab}`로 기본값을 붙였다.
+- DB 설정을 prod 파일에 넣었으니 `application.properties`도 prod로 바꿨다. `-prod`로 끝나는 파일은 prod가 켜졌을 때만 읽힌다.
+- 연결 설정이 없으면 에러는 안 난다. pom.xml에 H2가 있어서 메모리 안의 임시 DB를 쓴다. 대신 끝나면 데이터가 다 사라지고 lab_db에는 아무것도 안 남는다.
+
+#### 헷갈렸던 것
+
+![실행 구성 없음](./images/lab2-1/05-run-config-empty.png)
+
+- 사진 설명 : 맨 위 툴바가 `현재 파일` 모드였다. 이 모드는 지금 열린 파일을 실행해서, properties를 열어 두면 실행 버튼이 안 눌린다. 메인 클래스 옆 ▶로 실행해도 실행 구성이 남지 않았다("추가된 실행 구성이 없습니다").
+  - 해결 : 실행/디버그 구성 창에서 `+` → 애플리케이션 → 메인 클래스에 `MySpringBoot4LabProjectApplication`을 고르고 확인. 그러면 맨 위 칸에 이 이름이 고정되고, 어떤 파일을 열어 두든 그 옆 ▷(Shift+F10)로 앱이 켜진다.
+  - 왼쪽 줄 번호 옆 ▶는 main이나 @Test가 있는 파일에서만 나온다.
+
+![properties 오타](./images/lab2-1/06-prod-properties-mariadb-run.png)
+
+![Incorrect port value 에러](./images/lab2-1/07-error-incorrect-port-value.png)
+
+- 사진 설명 : 3번 줄이 `${DB_PORT:3306/...`로 `3306` 뒤의 `}`가 빠져 있었다. 빈칸이 안 닫혀서 스프링이 빈칸으로 못 알아보고 `${DB_PORT...` 글자를 그대로 드라이버에 넘겼다. 드라이버는 포트 자리에 숫자를 기대해서 `Incorrect port value`로 멈췄다.
+- 처음 앱을 켰을 때는 이 오타가 있어도 에러가 안 났다. 그때는 엔티티가 하나도 없어서 DB에 실제로 접속할 일이 없었기 때문이다. Book을 만들고 테이블을 만들려고 처음 접속하면서 오타가 드러났다.
+
+---
+
+#### 3. Book 엔티티
+
+핵심 하나: 엔티티 클래스는 가입 신청서 양식, 테이블은 신청서를 모아 둔 서류철, id는 접수 번호다(TIL 11/26 "엔티티와 PK 자동 생성 정리").
+
+```java
+@Entity
+@Table(name = "books")
+@DynamicUpdate
+@Getter @Setter
+public class Book {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private String title;
+
+    @Column(nullable = false)
+    private String author;
+
+    @Column(nullable = false, unique = true)
+    private String isbn;
+
+    @Column(nullable = false)
+    private LocalDate publishDate;
+
+    @Column(nullable = false)
+    private Integer price;
+}
+```
+
+| 붙인 것 | 하는 일 |
+|---|---|
+| `@Entity` | 이 클래스가 DB 테이블 하나와 짝이라는 표시 |
+| `@Table(name = "books")` | 테이블 이름. 안 적으면 클래스 이름을 따라 `book`이 된다 |
+| `@Id` | PK(접수 번호). 없으면 앱이 안 켜진다 |
+| `@GeneratedValue(strategy = GenerationType.IDENTITY)` | DB가 insert할 때 번호를 1, 2, 3… 자동으로 붙인다 (`auto_increment`) |
+| `@Column(nullable = false)` | 비워 두면 안 된다 |
+| `unique = true` | 다른 줄과 겹치면 안 된다. 과제에서 isbn이 Unique |
+| `@DynamicUpdate` | 수정할 때 바뀐 칸만 update 문에 넣는다 |
+| `@Getter @Setter` | 롬복이 get/set을 만들어 준다. 테스트에서 set으로 넣고 get으로 확인한다 |
+
+![create table books](./images/lab2-1/08-create-table-books.png)
+
+- 사진 설명 : 앱을 켰더니 하이버네이트가 Book을 보고 테이블을 만들었다.
+  - `create table books (id bigint not null auto_increment, ...)` → 테이블 만들기. `auto_increment`는 IDENTITY 때문이다
+  - `alter table ... drop index if exists UK...` → 같은 이름의 중복 금지 규칙이 혹시 있으면 먼저 지우는 준비 동작
+  - `alter table ... add constraint UK... unique (isbn)` → isbn에 중복 금지 규칙. `@Column(unique = true)`가 이 줄이 됐다
+- 자바의 `publishDate`는 DB에서 `publish_date`가 된다. 낙타 모양 이름을 밑줄 모양으로 바꿔 준다.
+
+#### 헷갈렸던 것
+
+- 클래스 이름을 소문자 `book`으로 썼었다. 자바 클래스 이름은 대문자로 시작하는 게 약속이고, 다음에 Repository에서 `Book`으로 불러야 한다. 글자만 고치면 파일 이름과 안 맞아서 Shift+F6(이름 바꾸기)로 파일까지 같이 바꿨다.
+- 수업 예제 `createdAt`에 붙어 있던 `@CreationTimestamp`, `updatable = false`를 `publishDate`에도 붙였었다. 이 둘은 "저장하는 순간의 현재 날짜를 자동으로 넣고, 그 뒤로는 못 고치게" 하는 것이다. 출판일은 테스트에서 내가 넣는 값이라 빼야 했다.
+- `int`와 `Integer` : `int`는 비어 있을 수 없어서 값을 안 넣으면 0이 된다. `Integer`는 값이 없으면 `null`이 될 수 있다. 과제대로 `Integer`로 했다.
+
+---
+
+#### 4. BookRepository
+
+핵심 하나: 메서드 이름만 규칙대로 적으면 스프링이 그 이름을 읽어서 SQL을 만들어 준다. 식당 주문서 양식처럼 칸만 채우면 주방이 알아서 요리한다(TIL 11/27 "레포지토리와 쿼리 메서드 정리").
+
+```java
+public interface BookRepository extends JpaRepository<Book, Long> {
+
+    Optional<Book> findByIsbn(String isbn);
+    List<Book> findByAuthor(String author);
+}
+```
+
+- class가 아니라 `interface`다. 메서드 이름만 적고, 실제로 DB를 다루는 코드는 스프링이 만든다.
+- `JpaRepository<Book, Long>` → 꺾쇠 안은 다룰 엔티티와 그 id 타입이다. 물려받기만 하면 `save()`, `findById()`, `findAll()`, `delete()`가 공짜로 생긴다. 등록, 수정, 삭제 테스트는 이 기본 메서드로 했다.
+- `findBy` + 칸 이름(첫 글자 대문자) → `findByIsbn`은 `where isbn=?`, `findByAuthor`는 `where author=?`가 된다. 칸 이름 철자가 틀리면 앱이 켜질 때 "그런 칸이 없다"는 에러가 난다.
+
+| 돌려받는 것 | 언제 | 못 찾으면 |
+|---|---|---|
+| `Optional<Book>` | 결과가 한 개뿐일 때. isbn은 unique라 한 권 | 빈 상자 |
+| `List<Book>` | 여러 개일 수 있을 때. 한 저자가 여러 권을 쓸 수 있음 | 빈 목록 (0개) |
+
+- Optional은 택배 상자 같은 것이다. 물건이 들었을 수도, 비었을 수도 있지만 상자 자체는 꼭 온다. 그래서 열기 전에 "비었으면 어떻게 할지"를 정한다.
+
+---
+
+#### 5. BookRepositoryTest
+
+핵심 하나: 테스트는 Given(준비) → When(실행) → Then(검증) 세 칸이다. 시험 문제 → 답 쓰기 → 채점이다. `assertThat(실제 값).isEqualTo(기대 값)`이 다르면 빨간색으로 실패한다.
+
+- `@SpringBootTest` → 스프링 앱을 통째로 켠 상태에서 테스트한다. 그래서 `@Autowired`로 BookRepository를 받을 수 있다. 켜지는 프로파일이 prod라서 테스트도 lab_db에 붙는다.
+- `@Transactional` → 테스트 안의 DB 작업을 한 묶음으로 처리하고, 끝나면 되돌린다(롤백). 연습장에 풀고 시험 끝나면 지우개로 지우는 것이다. `@Rollback(value = false)`를 같이 붙이면 지우지 않고 DB에 남긴다.
+
+| 테스트 | 트랜잭션 | 하는 일 | 콘솔 SQL | DB에 남나 |
+|---|---|---|---|---|
+| testCreateBook | `@Transactional` + `@Rollback(false)` | 표의 두 권 저장 | insert 2번 | 남음 |
+| testFindByIsbn | `@Transactional(readOnly = true)` | isbn으로 홍길동 책 찾기 | select | - |
+| testFindByAuthor | `@Transactional(readOnly = true)` | 박둘리 책 목록 찾기 | select | - |
+| testUpdateBook | `@Transactional` + `@Rollback(false)` | 홍길동 책 가격 바꾸기 | select, update | 남음 |
+| testDeleteBook | `@Transactional` | 박둘리 책 지우고 다시 찾기 | select, delete, select | 롤백돼서 안 남음 |
+
+##### testCreateBook : 도서 등록
+
+```java
+@Test
+@Transactional
+@Rollback(value = false)
+void testCreateBook() {
+    //Given (준비단계)
+    Book book1 = new Book();
+    book1.setTitle("스프링 부트 입문");
+    book1.setAuthor("홍길동");
+    book1.setIsbn("9788956746425");
+    book1.setPrice(30000);
+    book1.setPublishDate(LocalDate.of(2025, 5, 7));
+    //When  (실행단계)
+    Book addedBook1 = bookRepository.save(book1);
+    //Then  (검증단계)
+    assertThat(addedBook1).isNotNull();
+    assertThat(addedBook1.getId()).isNotNull();
+    assertThat(addedBook1.getTitle()).isEqualTo("스프링 부트 입문");
+
+    // book2(박둘리)도 같은 방식으로 저장하고 검증
+}
+```
+
+- id는 set으로 안 넣는다. DB가 insert할 때 번호를 붙인다. 번호는 저장하는 순간 정해지니까 미리 정한 숫자와 비교할 수 없고, `isNotNull()`로 "번호가 붙었는지"만 본다.
+- 날짜는 `LocalDate.of(년, 월, 일)`로 만든다.
+- `@Rollback(value = false)`로 남겨 둬서 뒤의 찾기, 수정, 삭제 테스트가 이 두 권으로 확인한다.
+
+![등록 테스트 통과](./images/lab2-1/09-test-create-book-passed.png)
+
+- 사진 설명 : `insert into books` 두 줄. insert에 `id`가 없는 건 DB가 붙이기 때문이다. `?` 자리에 set으로 넣은 값이 들어간다.
+
+![DB에 두 권](./images/lab2-1/10-select-books-two-rows.png)
+
+- 사진 설명 : `select * from books;` → id 1, 2로 두 권이 남아 있다.
+
+##### testFindByIsbn : ISBN으로 도서 조회
+
+```java
+@Test
+@Transactional(readOnly = true)
+void testFindByIsbn() {
+    Optional<Book> optionalBook = bookRepository.findByIsbn("9788956746425");
+
+    assertThat(optionalBook).isNotEmpty();
+    if(optionalBook.isPresent()) {
+        Book existBook = optionalBook.get();
+        assertThat(existBook.getIsbn()).isEqualTo("9788956746425");
+    }
+    optionalBook.ifPresent(book -> System.out.println(book.getTitle()));
+}
+```
+
+- `isNotEmpty()` → 상자가 차 있나 먼저 확인한다. 이 줄이 없으면, 상자가 비었을 때 `if` 안으로 아예 안 들어가서 검사를 하나도 안 하고 통과해 버린다.
+- `ifPresent(...)` → 들었으면 괄호 안의 일을 시킨다. 여기서는 제목을 찍었다.
+
+![isbn 조회 통과](./images/lab2-1/12-test-find-by-isbn-passed.png)
+
+- 사진 설명 : `select ... where` 다음에 `스프링 부트 입문`이 찍혔다. `findByIsbn` 이름만 적었는데 `where isbn=?` SQL이 나갔다.
+
+##### testFindByAuthor : 저자명으로 도서 목록 조회
+
+```java
+@Test
+@Transactional(readOnly = true)
+void testFindByAuthor() {
+    List<Book> listBook = bookRepository.findByAuthor("박둘리");
+    assertThat(listBook).isNotEmpty();
+    assertThat(listBook.get(0).getAuthor()).isEqualTo("박둘리");
+
+    listBook.forEach(book -> System.out.println(book.getTitle()));
+}
+```
+
+- `get(0)` → 목록의 첫 번째 책 통째(Book). 번호는 0부터다. 저자만 보려면 뒤에 `getAuthor()`를 붙인다.
+- `forEach(...)` → 목록 안의 책을 하나씩 꺼내 괄호 안의 일을 시킨다. Optional의 `ifPresent`와 같은 모양이다.
+
+![저자 조회 통과](./images/lab2-1/11-test-find-by-author-passed.png)
+
+##### testUpdateBook : 도서 정보 수정
+
+```java
+@Test
+@Transactional
+@Rollback(value = false)
+void testUpdateBook() {
+    Book book = bookRepository.findByIsbn("9788956746425").orElseGet(() -> new Book());
+    book.setPrice(30000);
+    assertThat(book.getPrice()).isEqualTo(30000);
+}
+```
+
+**원리 : save() 없이 수정이 된다 (더티 체킹)**
+
+- JPA에서 수정은 update SQL을 쓰는 게 아니라, 찾아온 객체를 set으로 고치기만 하는 것이다.
+- `@Transactional` 안에서 찾은 객체는 하이버네이트가 끝날 때까지 지켜본다. 끝날 때 처음 모습과 비교해서 바뀐 칸이 있으면 update를 알아서 보낸다.
+- 도서관에서 빌린 책에 고친 곳이 있으면 반납할 때 사서가 알아서 기록해 주는 것과 같다.
+
+![수정 테스트 통과](./images/lab2-1/14-test-update-book-passed.png)
+
+- 사진 설명 : `select` 다음에 `update books set price=? where id=?`. `save()`를 안 불렀는데 update가 나갔다. `@DynamicUpdate` 때문에 바뀐 `price` 한 칸만 들어갔다.
+- 처음에 30000 → 32000으로 바꿔 돌리고, 다시 32000 → 30000으로 되돌렸다. 위 화면이 되돌린 때다.
+
+![수정 후 DB](./images/lab2-1/13-select-after-update.png)
+
+- 사진 설명 : 되돌린 뒤 DB. 30000은 원래 값이기도 해서 이 표만으로는 수정됐는지 구분이 안 된다. 진짜 증거는 테스트 콘솔의 `update` 줄이다.
+
+##### testDeleteBook : 도서 삭제
+
+```java
+@Test
+@Transactional
+void testDeleteBook() {
+    Book existBook = bookRepository.findByIsbn("9788956746432")
+            .orElseThrow(() -> new RuntimeException("도서를 찾을 수 없습니다."));
+    assertThat(existBook.getIsbn()).isNotNull();
+
+    bookRepository.delete(existBook);
+
+    Optional<Book> optionalBook = bookRepository.findByIsbn("9788956746432");
+    assertThat(optionalBook).isEmpty();
+}
+```
+
+- 삭제 테스트는 "지우고 → 다시 찾았을 때 없으면 성공"이다.
+- `orElseThrow(...)` → 상자가 차 있으면 꺼내 주고, 비었으면 그 자리에서 예외를 던져 테스트를 실패시킨다. 지우기 전에는 책이 꼭 있어야 하니 이걸로 꺼냈다.
+- 다시 찾을 때는 꺼내지 않고 상자째로 받아서 `isEmpty()`로 "상자가 비었나"를 묻는다.
+- `@Rollback(value = false)`는 일부러 안 붙였다. 진짜로 지우면 박둘리 책이 사라져서 testFindByAuthor가 그다음부터 실패한다. 되돌려도 다시 찾기 직전에 하이버네이트가 delete를 DB에 먼저 보내서 콘솔에는 찍힌다.
+
+![삭제 테스트 통과](./images/lab2-1/15-test-delete-book-passed.png)
+
+- 사진 설명 : `select` → `delete from books where id=?` → `select`. 테스트가 끝나면 롤백돼서 DB에는 두 권이 그대로 있다.
+
+#### 헷갈렸던 것
+
+- **id를 직접 넣었었다.** `setId(...)`를 쓰면 `save()`가 id가 차 있는 걸 보고 "이미 있는 책을 고치는 거구나" 하고 그 번호를 찾으러 간다. DB에 그 번호가 없으니 에러가 난다. `save()`는 id가 비어 있어야 새 책으로 보고 insert한다.
+- **book1을 만들고 save를 안 했었다.** 객체를 만드는 것과 DB에 저장하는 건 다르다. `save()`를 불러야 insert가 나간다.
+- **검증할 때 다른 책 값과 비교했었다.** book2(박둘리)를 저장한 결과를 `"홍길동"`과 비교해서 실패할 뻔했다. 돌려받은 책과 기대 값이 같은 책 것인지 맞춰야 한다.
+- **예제 변수 이름을 그대로 가져왔었다.** `assertThat(existBook)`처럼 예제나 아래쪽에 있는 이름을 쓰면 그 줄에서는 아직 없는 변수라 빨간 줄이 난다. 예제를 옮길 때는 내 코드에서 그 역할을 하는 변수 이름으로 바꿔야 한다.
+- **List에 `orElseThrow`를 붙였었다.** `orElseThrow`는 Optional(한 개짜리 상자)에만 있다. List는 `isNotEmpty()`, `size()`, `get(0)`으로 확인한다.
+- **종류가 다른 것끼리 비교했었다.** `size()`(숫자 1)와 `"박둘리"`(글자), `get(0)`(책 통째)과 `"박둘리"`(글자)는 같을 수가 없다. 비교하려는 칸을 getter로 꺼내야 한다.
+- **같은 값으로 수정하면 update가 안 나간다.** 원래 30000인데 30000으로 바꾸면 하이버네이트가 비교해 보고 바뀐 게 없어서 update를 안 보낸다. 테스트는 통과하지만 아무것도 수정되지 않은 것이다.
+- **`orElseGet(() -> new Book())`의 약점.** 못 찾으면 빈 Book을 새로 만들어 준다. 그 빈 책에 가격을 넣고 확인하면 DB는 그대로인데 테스트가 통과한다. 수정 테스트에서 확실하게 하려면 `orElseThrow`가 낫다.
+- **삭제 뒤 다시 찾을 때 `orElseThrow`를 썼었다.** 지운 뒤라 상자가 비어서 그 자리에서 예외가 터진다. 삭제는 됐는데 테스트는 실패로 나온다. 그리고 다시 찾는 줄을 testFindByIsbn에서 복사해 와서 isbn이 홍길동 책(…425)으로 돼 있었다. 지운 책과 다시 찾는 책이 같아야 한다.
+- **5개를 한꺼번에 돌리면 testCreateBook만 실패한다.** 두 권이 이미 DB에 있어서 같은 isbn을 또 저장하려다 `Duplicate entry` 에러가 난다. isbn의 `unique`가 제대로 작동한다는 뜻이다. 테스트는 메서드 옆 ▶로 하나씩 돌렸다.
+- **Book을 그냥 찍으면 `Book@3f2a1b` 같은 글자가 나온다.** `@ToString`이 없어서다. 그래서 `getTitle()`로 제목만 찍었다. 실습1에서 MyEnvironment에 `@ToString`을 붙인 것과 같은 이야기다.
 
 </details>
