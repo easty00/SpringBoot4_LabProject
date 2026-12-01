@@ -10,6 +10,9 @@
 | `src/main/java/.../myspringboot4lab/config` | MyEnvironment, ProdConfig, TestConfig - 빌더와 프로파일 |
 | `src/main/java/.../myspringboot4lab/entity` | Book - books 테이블과 짝인 엔티티 (실습2-1) |
 | `src/main/java/.../myspringboot4lab/repository` | BookRepository - 도서 저장, 조회 (실습2-1) |
+| `src/main/java/.../myspringboot4lab/controller` | BookRestController - 도서 API 6개 (실습2-2) |
+| `src/main/java/.../myspringboot4lab/exception` | BusinessException, ErrorCode - 우리 예외와 오류 목록 (실습2-2) |
+| `src/main/java/.../myspringboot4lab/exception/advice` | ErrorObject, DefaultExceptionAdvice - 예외를 JSON 응답으로 (실습2-2) |
 | `src/test/java/.../myspringboot4lab/repository` | BookRepositoryTest - 등록, 조회, 수정, 삭제 테스트 (실습2-1) |
 | `src/main/resources/application.properties` | 공통 설정 (myprop 값, 켤 프로파일) |
 | `src/main/resources/application-prod.properties` | prod 프로파일용 설정 (로그 레벨 INFO, 실습2-1부터 MariaDB lab_db 연결) |
@@ -18,6 +21,7 @@
 | `.mvn/wrapper/maven-wrapper.properties` | 메이븐 버전을 3.9.11로 바꾼 파일 |
 | `images/lab1` | 실습1 캡처 (실습마다 폴더를 나눔) |
 | `images/lab2-1` | 실습2-1 캡처 |
+| `images/lab2-2` | 실습2-2 캡처 |
 
 ## 실습 진행 현황
 
@@ -25,6 +29,7 @@
 |---|---|---|
 | 실습1 | 프로젝트 생성, 설정값, 프로파일, 로깅, jar 실행 (1-1 ~ 1-9) | 완료 |
 | 실습2-1 | Book 엔티티, BookRepository, 테스트 5개 (MariaDB lab_db, `lab_2-1` 브랜치) | 완료 |
+| 실습2-2 | BookRestController, 예외 처리, Postman으로 API 6개 확인 (`lab_2-2` 브랜치) | 완료 |
 
 ---
 
@@ -766,5 +771,373 @@ void testDeleteBook() {
 - **삭제 뒤 다시 찾을 때 `orElseThrow`를 썼었다.** 지운 뒤라 상자가 비어서 그 자리에서 예외가 터진다. 삭제는 됐는데 테스트는 실패로 나온다. 그리고 다시 찾는 줄을 testFindByIsbn에서 복사해 와서 isbn이 홍길동 책(…425)으로 돼 있었다. 지운 책과 다시 찾는 책이 같아야 한다.
 - **5개를 한꺼번에 돌리면 testCreateBook만 실패한다.** 두 권이 이미 DB에 있어서 같은 isbn을 또 저장하려다 `Duplicate entry` 에러가 난다. isbn의 `unique`가 제대로 작동한다는 뜻이다. 테스트는 메서드 옆 ▶로 하나씩 돌렸다.
 - **Book을 그냥 찍으면 `Book@3f2a1b` 같은 글자가 나온다.** `@ToString`이 없어서다. 그래서 `getTitle()`로 제목만 찍었다. 실습1에서 MyEnvironment에 `@ToString`을 붙인 것과 같은 이야기다.
+
+</details>
+
+---
+
+### 2026-12-01 ~ 12-02 ::: [Spring Boot 실습2-2] BookRestController + Entity + Repository
+
+<details>
+<summary>실습2-2 펼쳐 보기</summary>
+
+- 브랜치 : `lab_2-2` (Book, BookRepository가 필요해서 `lab_2-1`에서 갈라져 나옴)
+- 파일
+  - 직접 작성 : `controller/BookRestController.java`
+  - 수업 것 그대로 사용 : `exception/BusinessException.java`, `exception/ErrorCode.java`, `exception/advice/ErrorObject.java`, `exception/advice/DefaultExceptionAdvice.java`
+- 소요시간 : 약 __시간
+- 참고한 예제 (수업 레포 SpringBoot4_Project)
+  - `controller/UserRestController.java` : 등록, 목록, 번호로 조회, 이메일로 조회, 수정(PATCH), 삭제
+  - `exception/BusinessException.java`, `exception/advice/ErrorObject.java`, `exception/advice/DefaultExceptionAdvice.java` : 예외 처리
+  - TIL 2026-11-30 (REST API, 스프링 MVC 컨트롤러, 예외 처리, 패치 매핑, 사용자 API 정리), 2026-12-01 (ErrorCode, ResponseEntity, Stream map)
+
+#### 만든 API
+
+| 하는 일 | 메서드 · 주소 | 컨트롤러 메서드 | 레포지토리 | 없는 책이면 |
+|---|---|---|---|---|
+| 등록 | POST `/api/books` | create | save | - |
+| 목록 | GET `/api/books` | getBooks | findAll | 빈 목록 `[]` |
+| 번호로 하나 | GET `/api/books/{id}` | getBookById | findById | 404, 몸통 없음 (map / orElse) |
+| isbn으로 하나 | GET `/api/books/isbn/{isbn}/` | getBookByIsbn | findByIsbn | 404 + ErrorObject JSON (BusinessException) |
+| 수정 | PUT `/api/books/{id}` | updateBook | findById + save | 404 + ErrorObject JSON |
+| 삭제 | DELETE `/api/books/{id}` | deleteBook | findById + delete | 404 + ErrorObject JSON |
+
+---
+
+#### 1. 준비 : 브랜치와 예외 클래스
+
+핵심 하나: 컨트롤러에는 "없으면 보고서를 던진다" 한 줄만 쓰고, 손님에게 보낼 답장을 만드는 일은 예외 클래스들이 맡는다.
+
+```
+git checkout lab_2-1
+git checkout -b lab_2-2
+```
+
+- 브랜치는 작업 공간을 따로 떼어 내는 것이다. `-b`는 새로 만들면서 그쪽으로 옮겨 가라는 뜻이고, 지금 있는 브랜치를 그대로 복사해서 시작한다.
+- main에서 만들면 Book이 없다. 그래서 lab_2-1로 먼저 가서 만들었다.
+
+과제 문서에 "BusinessException 과 Advice, ErrorObject 클래스는 그대로 사용하시면 됩니다"라고 돼 있어서 수업 것을 가져왔다. 하는 일은 TIL 11/30 "예외 처리 정리"의 비유로 보면 쉽다.
+
+| 클래스 | 비유 | 하는 일 |
+|---|---|---|
+| BusinessException | 사고 보고서 | 메시지("도서를 찾을 수 없습니다")와 상태(`NOT_FOUND` = 404)를 담아서 던진다 |
+| ErrorObject | 답장 양식 | `statusCode`, `message`, `timestamp` 칸에 담아 JSON으로 보낸다 |
+| DefaultExceptionAdvice | 본사 민원실 | 어느 컨트롤러에서 예외가 터지든 여기서 받아 ErrorObject 양식으로 답한다 |
+
+#### BusinessException
+
+- `extends RuntimeException` → 자바의 "실행 중 예외"를 물려받았다. 자바 실습1의 `InvalidGradeException`은 `Exception`을 물려받아서 `throws`를 붙여야 했는데, 이건 안 붙여도 돼서 컨트롤러 어디서든 던질 수 있다.
+- 생성자 `(메시지, 상태)` → 과제에서는 이걸 썼다. `(메시지)`만 주면 `this(...)`로 위 생성자를 부르고 상태는 417이 된다.
+- 12/01 수업 때 생성자가 하나 더 생겼다. `(ErrorCode, 값들...)`이다. 그 버전을 가져와서 `ErrorCode`도 같이 넣었다.
+
+#### ErrorCode
+
+- enum은 정해 둔 값 목록이다. 식당 메뉴판처럼 오류 종류마다 "메시지 틀 + 상태 코드"를 한곳에 모아 두고 이름만 부른다. 던질 때마다 문장이 조금씩 달라지는 일이 없다.
+- 메시지 틀의 `%s`는 빈칸이다. `formatMessage(...)`에 값을 넣으면 빈칸이 순서대로 채워진다.
+- 이번 과제의 컨트롤러는 `(메시지, 상태)` 생성자만 써서 ErrorCode를 직접 부르지는 않는다. 수업에서는 Service 안에서 `new BusinessException(ErrorCode.이름, 값)`으로 썼다.
+
+#### ErrorObject
+
+- `@Data` → 롬복이 getter, setter, toString을 한 번에 만든다.
+- `getTimestamp()`만 직접 만들었다. 저장해 둔 값이 아니라 꺼낼 때마다 지금 시각을 `2026-12-02 02:13:48 수 오전` 모양 글자로 만든다. `Locale.KOREA`라서 요일과 오전/오후가 한국어다.
+- 스프링은 getter를 보고 JSON 칸을 만든다. 그래서 아무도 timestamp를 set하지 않았는데도 JSON에 시각이 나온다.
+
+#### DefaultExceptionAdvice
+
+- `@RestControllerAdvice` → 모든 컨트롤러의 예외를 한곳에서 받고, 돌려주는 값은 JSON으로 나간다.
+- `@Slf4j` → 롬복이 `log` 변수를 만든다. 실습1에서 직접 쓴 `Logger logger = LoggerFactory.getLogger(...)`를 대신한다.
+- 처리기가 예외 종류별로 있다.
+
+| 처리기 | 받는 예외 | 상태 | 이번 과제에서 나온 경우 |
+|---|---|---|---|
+| 1 | BusinessException | 보고서에 적힌 상태 (404) | 없는 isbn 조회, 없는 번호 수정·삭제 |
+| 2 | HttpMessageNotReadableException | 400 | 숫자 칸에 글자를 보냈을 때 (안 겪음) |
+| 3 | RuntimeException | 500 | 수정할 때 isbn 중복 |
+
+- `ResponseEntity`로 감싸는 이유 → 본문과 상태 번호를 같이 정하려고. 감싸지 않으면 에러 내용인데도 200(성공)으로 나갈 수 있다.
+- 가져온 파일에는 입력값 검사(`@Valid`)에 걸렸을 때 처리기도 들어 있다. 다음 실습(DTO + @Valid)에서 쓰는 쪽이다.
+
+#### 원리 : 어느 처리기로 가나
+
+에러 코드 숫자로 고르는 게 아니라 예외의 종류(클래스)로 고른다. 예외도 `extends`로 이어진 족보가 있다.
+
+```
+RuntimeException                     ← 처리기 3
+ ├─ BusinessException                ← 처리기 1
+ ├─ HttpMessageNotReadableException  ← 처리기 2
+ └─ 그 밖의 실행 중 예외들 (DB 중복 에러 등)
+```
+
+- 처리기 3은 "RuntimeException과 그 자식들 전부 받겠다"는 뜻이라, BusinessException이 터지면 처리기 1도 3도 받을 수 있다.
+- 이때 스프링은 족보에서 더 가까운 쪽을 고른다. 처리기 1은 0칸, 처리기 3은 1칸 차이라서 처리기 1로 간다.
+- 민원실에 "도서 분실 전담 창구"와 "일반 창구"가 있으면, 도서 분실 건은 전담 창구로 가고 전담 창구가 없는 민원만 일반 창구로 가는 것과 같다.
+- 404, 400, 500은 창구가 정해진 다음에 그 처리기 안에서 넣는 숫자다.
+
+#### 헷갈렸던 것
+
+- Advice의 import 줄을 `myspringbootproject4lab`으로 고쳤었다. 수업 이름에 lab만 붙인 것이다. 내 패키지는 `myspringboot4lab`이고, 같은 파일 1번 줄 `package`와 같은 이름으로 시작해야 한다.
+- 12/01 버전 BusinessException을 가져왔더니 ErrorCode가 없어서 빨간 줄이 났다. 새 생성자가 ErrorCode를 쓰기 때문이다. ErrorCode도 같이 가져와서 해결했다.
+
+---
+
+#### 2. 등록 : POST /api/books
+
+핵심 하나: `@RestController`는 돌려준 객체를 JSON으로 바꿔서 응답하고, `@RequestBody`는 들어온 JSON을 객체로 바꿔서 받는다.
+
+```java
+@RestController
+@RequestMapping("/api/books")
+@RequiredArgsConstructor
+public class BookRestController {
+
+    private final BookRepository bookRepository;
+
+    // 도서 등록
+    @PostMapping
+    public Book create(@RequestBody Book book) {
+        return bookRepository.save(book);
+    }
+```
+
+| 붙인 것 | 하는 일 |
+|---|---|
+| `@RestController` | 메서드가 돌려준 객체를 HTML 화면이 아니라 JSON으로 응답한다 |
+| `@RequestMapping("/api/books")` | 이 클래스 메서드들의 공통 주소. 건물의 층 안내판 |
+| `@RequiredArgsConstructor` + `private final` | 롬복이 생성자를 만들고, 스프링이 그 생성자로 BookRepository를 넣어 준다(생성자 주입) |
+| `@PostMapping` | POST 요청을 이 메서드에 연결한다. 그 층의 "등록 창구" |
+| `@RequestBody` | 요청 본문 JSON을 Book으로 바꾼다. `"title"`을 보고 `setTitle(...)`을 부르는 식으로 채운다 |
+
+- `save()`가 돌려준 Book에는 DB가 붙인 id가 들어 있다. 그게 JSON으로 바뀌어 Postman에 돌아간다.
+- Postman은 켜져 있는 내 앱에 요청을 보낸다. 그래서 앱을 실행해 둔 채로 보내야 하고, 메서드를 추가할 때마다 앱을 다시 켜야 새 코드로 뜬다.
+
+![컨트롤러와 DB 비우기](./images/lab2-2/01-controller-post-and-delete-books.png)
+
+- 사진 설명 : 등록 메서드까지 쓴 컨트롤러. 아래 터미널에서는 실습2-1 테스트로 넣은 두 권을 먼저 지웠다(`delete from books;`). 과제 JSON도 같은 isbn이라 그대로 등록하면 중복 에러가 난다.
+
+![POST 성공](./images/lab2-2/02-post-book-success.png)
+
+- 사진 설명 : POST `/api/books`, Body → raw → JSON에 과제 JSON을 넣고 Send. id가 붙은 책이 돌아왔다.
+
+![등록 후 DB](./images/lab2-2/03-select-books-after-post.png)
+
+- 사진 설명 : 두 권이 id 3, 4로 들어갔다. 1, 2가 아닌 건 `delete`로 줄을 지워도 DB의 번호표 기계(`auto_increment`)가 다음 번호를 기억하기 때문이다.
+
+#### 헷갈렸던 것
+
+- MariaDB에 `mysql -u lab_db -p`로 들어가려 했었다. `-u` 뒤에는 계정(`lab`)이 오고, DB(`lab_db`)는 들어간 다음에 `use lab_db;`로 고른다. 계정은 출입증, DB는 방이다.
+
+---
+
+#### 3. 목록 : GET /api/books
+
+```java
+    // 도서 목록 조회
+    @GetMapping
+    public List<Book> getBooks() {
+        return bookRepository.findAll();
+    }
+```
+
+- `@GetMapping` → 같은 주소 `/api/books`라도 POST는 등록 메서드로, GET은 이 메서드로 나뉘어 간다.
+- `findAll()` → JpaRepository가 공짜로 주는 메서드. 테이블의 줄을 전부 `List`로 준다. JSON으로는 `[ {...}, {...} ]`처럼 대괄호 안에 쉼표로 이어져서 나온다.
+
+![GET 405](./images/lab2-2/04-get-405-method-not-allowed.png)
+
+- 사진 설명 : 등록 메서드만 있을 때 GET을 보냈더니 `405 Method Not Allowed`. 주소는 있는데 그 방식(GET)을 받는 창구가 없다는 뜻이다. 주소 자체가 없으면 404다.
+- 이 응답은 `status`, `error`, `trace` 모양이다. 우리 민원실까지 오지 않고 스프링이 기본으로 답한 것이라 ErrorObject 모양이 아니다.
+
+![목록 조회](./images/lab2-2/05-get-all-books.png)
+
+- 사진 설명 : `@GetMapping`을 만들고 다시 켜서 보낸 결과. 두 권이 대괄호 안에 나왔다.
+
+#### 헷갈렸던 것
+
+- 목록 메서드를 만들고도 계속 405가 났었다. 그 아래에 쓰다 만 번호 조회 메서드에 `getBooks(optionalBook)`이라는 컴파일 에러가 있어서, 새 코드로 앱이 안 뜨고 예전 앱(POST만 있는 것)이 계속 답하고 있었다.
+
+---
+
+#### 4. 번호로 조회 : GET /api/books/{id} (map / orElse)
+
+과제 문서는 이 메서드를 이렇게 정했다.
+
+```
+1. getUserById() 메서드는 ResponseEntity<Book> Optional 클래스의 map() / orElse() 를 사용합니다.
+   1. map() / orElse() 를 사용하는 방법 대신에 BusinessException 과 ErrorObject / DefaultExceptionAdvice 를 사용하셔도 됩니다.
+```
+
+두 방법 다 되는데, 본문대로 map / orElse로 했다.
+
+```java
+    // ID로 특정 도서 조회
+    @GetMapping("/{id}")
+    public ResponseEntity<Book> getBookById(@PathVariable Long id) {
+        return bookRepository.findById(id)
+                .map(book -> ResponseEntity.ok(book))
+                .orElse(ResponseEntity.notFound().build());
+    }
+```
+
+| 쓴 것 | 하는 일 |
+|---|---|
+| `"/{id}"` + `@PathVariable Long id` | 주소 `/api/books/3`의 `3`을 꺼내서 id에 넣는다. 주소는 글자지만 `Long`이라고 적으면 숫자로 바꿔 준다 |
+| `ResponseEntity<Book>` | 상태 번호가 든 응답 봉투에 책을 담는다 |
+| `ResponseEntity.ok(책)` | 200 + 책 JSON |
+| `ResponseEntity.notFound().build()` | 404 + 몸통 없음 |
+| Optional의 `map(...)` | 상자에 책이 있으면 꺼내서 괄호 안 람다로 바꾸고 다시 상자에 넣는다. 비었으면 빈 상자를 그대로 넘긴다 |
+| Optional의 `orElse(...)` | 상자가 차 있으면 안의 것, 비었으면 괄호 안에 준 대신 쓸 값 |
+
+#### 원리
+
+- 세 칸으로 흐른다. ① `findById` → 책 상자, ② `map` → 책이 있으면 `ok(책)` 응답 봉투로 바꿈, ③ `orElse` → 비었으면 404 응답 봉투.
+- `map`은 12/01 Stream에서 배운 것과 같은 "받아서 다른 것으로 바꾸기"(Function, T → R)다. Stream은 여러 개에, Optional은 상자 하나에 한다.
+- `map`이 내놓는 것과 `orElse`가 내놓는 것은 같은 종류여야 한다. 한쪽은 책 제목(글자), 한쪽은 응답 봉투면 자바가 무엇을 돌려주는지 몰라서 에러가 난다. 그래서 둘 다 응답 봉투로 맞췄고, 메서드가 돌려주는 타입도 `ResponseEntity<Book>`이다.
+
+![번호 3 조회](./images/lab2-2/06-get-book-by-id-3.png)
+
+- 사진 설명 : GET `/api/books/3` → 200 + 홍길동 책.
+
+![번호 99 조회](./images/lab2-2/07-get-book-by-id-99-404.png)
+
+- 사진 설명 : GET `/api/books/99` → 404, Body 칸이 비어 있다. 상자가 비어서 `orElse`의 `notFound().build()`가 나갔다.
+
+#### 헷갈렸던 것
+
+- 상자에서 책을 꺼내려고 `getBooks(optionalBook)`을 썼었다. `getBooks()`는 내가 만든 목록 조회 메서드라 괄호 안에 아무것도 안 받는다. 상자에서 꺼내는 건 Optional의 기능(`orElseThrow`, `map`, `orElse`)이 한다.
+- `map(book -> book.getTitle())`이라고 썼었다. 그러면 책 상자가 제목 상자가 된다. 필요한 건 책 → 응답 봉투였다.
+- `ResponseEntity.ok(getBooks())`라고 썼었다. `getBooks()`는 DB의 책을 전부 다시 가져온다. 응답에 담을 건 찾은 책 한 권이고, `map` 괄호 안에는 화살표(`->`) 모양의 람다가 들어가야 한다. 실습2-1의 `ifPresent(book -> ...)`, `forEach(book -> ...)`와 같은 모양이다.
+- 돌려주는 타입을 `Book`으로 둔 채라 빨간 줄이 났다. 이제 돌려주는 게 책이 아니라 응답 봉투라서 타입도 바꿔야 했다.
+- 과제 문서에 BusinessException으로 해도 된다는 줄(1-1)이 있는 걸 늦게 알았다. 수업 `UserRestController`는 그쪽 방식이었다.
+
+---
+
+#### 5. isbn으로 조회 : GET /api/books/isbn/{isbn}/ (BusinessException)
+
+과제 문서 2번 : getUserByIsbn() 메서드는 BusinessException 과 ErrorObject / DefaultExceptionAdvice 를 사용합니다.
+
+```java
+    // ISBN으로 조회
+    @GetMapping("/isbn/{isbn}/")
+    public Book getBookByIsbn(@PathVariable String isbn) {
+        return bookRepository.findByIsbn(isbn)
+                .orElseThrow(() -> new BusinessException("도서를 찾을 수 없습니다.", HttpStatus.NOT_FOUND));
+    }
+```
+
+- 수업 `getUserByEmail`과 같은 모양이다. isbn은 글자라 `String`으로 받고, 실습2-1에서 만든 `findByIsbn`으로 찾는다.
+- 없으면 `orElseThrow`가 BusinessException(404)을 던지고, 민원실 처리기 1이 ErrorObject JSON으로 답한다.
+
+#### 원리 : 주소 모양
+
+- 끝의 `/` → 없으면 `/{id}`와 모양이 같아서 스프링이 어느 메서드로 보낼지 못 고른다(`Ambiguous handler methods`). 매핑에 `/`를 붙였으면 Postman 주소 끝에도 꼭 붙인다. 끝에 `/`가 있는 주소와 없는 주소를 다른 주소로 본다(TIL 11/30 "이메일로 조회").
+- 가운데 `isbn` → "isbn으로 찾는 주소"라는 게 한눈에 보이고 `/{id}`와도 확실히 갈라진다.
+
+![컨트롤러 코드](./images/lab2-2/09-controller-get-by-isbn-code.png)
+
+![isbn 조회](./images/lab2-2/08-get-book-by-isbn.png)
+
+- 사진 설명 : GET `/api/books/isbn/9788956746425/` → 200 + 홍길동 책. 콘솔에 `where isbn=?` select가 찍혔다.
+
+![isbn 404](./images/lab2-2/10-get-book-by-isbn-404-errorobject.png)
+
+- 사진 설명 : 없는 isbn `0000` → 404 + ErrorObject JSON. `message`는 컨트롤러에서 던진 메시지, `statusCode`는 `NOT_FOUND`를 민원실이 숫자로 바꾼 것, `timestamp`는 ErrorObject가 만든 지금 시각이다.
+
+#### 404 두 방법 비교
+
+| | 번호로 조회 (map / orElse) | isbn으로 조회 (BusinessException) |
+|---|---|---|
+| 없을 때 상태 | 404 | 404 |
+| 응답 몸통 | 없음 | ErrorObject JSON (`message`, `statusCode`, `timestamp`) |
+| 컨트롤러가 하는 일 | 404 응답 봉투를 직접 만들어 돌려준다 | 보고서만 던지고 답장은 민원실이 만든다 |
+| 좋은 점 | 수업에서 안 배운 클래스 없이 컨트롤러 안에서 끝난다 | 왜 없는지 안내문이 가고, 모든 메서드가 같은 모양으로 답한다 |
+
+---
+
+#### 6. 수정 : PUT /api/books/{id}
+
+```java
+    // 도서 정보 수정
+    @PutMapping("/{id}")
+    public Book updateBook(@PathVariable Long id, @RequestBody Book bookDetail) {
+        Book bookById = bookRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("도서를 찾을 수 없습니다.", HttpStatus.NOT_FOUND));
+        bookById.setTitle(bookDetail.getTitle());
+        bookById.setAuthor(bookDetail.getAuthor());
+        bookById.setIsbn(bookDetail.getIsbn());
+        bookById.setPrice(bookDetail.getPrice());
+        bookById.setPublishDate(bookDetail.getPublishDate());
+        return bookRepository.save(bookById);
+    }
+```
+
+- 매개변수가 두 개다. `@PathVariable`은 누구를 고칠지(주소의 번호), `@RequestBody`는 무엇으로 고칠지(본문 JSON)다.
+- DB에서 찾아온 책에, 본문으로 받은 책의 값을 get → set으로 옮긴다.
+
+| | PUT | PATCH |
+|---|---|---|
+| 뜻 | 통째로 새것으로 바꿈 | 일부 칸만 고침 |
+| 비유 | 서류를 새 서류로 갈아 끼움 | 서류의 한 칸만 수정테이프로 고침 |
+| 여기서 | 과제. 다섯 칸 전부 set | 수업 `updateUser`. 이름 한 칸만 set |
+
+#### 원리 : 왜 save()를 부르나
+
+- 실습2-1 테스트에서는 `@Transactional` 안이라 set만 해도 update가 나갔다(더티 체킹).
+- 컨트롤러에는 `@Transactional`이 없다. 트랜잭션 밖에서는 하이버네이트가 객체를 지켜보지 않아서, set만 하면 DB에 안 들어간다. 그래서 `save()`로 저장한다.
+
+![PUT 성공](./images/lab2-2/11-put-book-4-price-33000.png)
+
+- 사진 설명 : PUT `/api/books/4`에 다섯 칸을 다 보내고 가격만 33000으로 바꿨다. 바뀐 책이 돌아왔다.
+
+![PUT isbn 중복](./images/lab2-2/12-put-book-3-duplicate-isbn-500.png)
+
+- 사진 설명 : 홍길동 책(3번)의 isbn을 박둘리 책 isbn으로 바꾸려 했더니 500. `Duplicate entry`는 isbn의 `unique` 규칙에 걸린 DB 에러다. BusinessException이 아니라서 민원실 처리기 3(RuntimeException)으로 갔다. 그래도 처리기 3도 ErrorObject 양식을 써서 모양은 같다.
+
+#### 헷갈렸던 것
+
+- 수업 예제를 따라 `@PatchMapping`을 썼었다. 과제는 PUT이라 PATCH 매핑이면 PUT 요청에 405가 난다. 매핑 어노테이션 이름은 요청 방식을 따라간다.
+- 처음엔 `setTitle` 한 칸만 바꿨었다. PUT은 통째로 바꾸는 거라 id를 뺀 다섯 칸을 다 바꿔야 한다.
+- PUT 본문에서 칸을 하나라도 빼면 그 칸이 null로 바뀌려다 `nullable = false`에 걸려 500이 난다. PUT은 통째로 보낸다.
+
+---
+
+#### 7. 삭제 : DELETE /api/books/{id}
+
+```java
+    // 도서 정보 삭제
+    @DeleteMapping("/{id}")
+    public ResponseEntity<?> deleteBook(@PathVariable Long id) {
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new BusinessException("도서를 찾을 수 없습니다.", HttpStatus.NOT_FOUND));
+        bookRepository.delete(book);
+
+        return ResponseEntity.ok("Id = " + id + " 도서가 삭제되었습니다.");
+    }
+```
+
+- `deleteById(id)` 한 줄로 지울 수도 있다. 하지만 `deleteById`는 그 번호가 없으면 조용히 넘어가서 404를 줄 수가 없다. 그래서 먼저 `findById`로 찾고, 없으면 404를 던지고, 있으면 `delete`한다(TIL 11/30 "사용자 API 정리").
+- `ResponseEntity<?>` → `?`는 "몸통에 무엇이든 담을 수 있다"는 뜻이다. 여기서는 안내 글을 담았다.
+- `ResponseEntity.ok("...")` → 200 + 안내 글. 지운 책 JSON을 줄 수도 있고(`ok(book)`), 빈 몸통(`ok().build()`)을 줄 수도 있다.
+
+![DELETE 성공](./images/lab2-2/13-delete-book-4.png)
+
+- 사진 설명 : DELETE `/api/books/4` → 200 + `Id = 4 도서가 삭제되었습니다.`
+
+![DELETE 다시](./images/lab2-2/14-delete-book-4-again-404.png)
+
+- 사진 설명 : 같은 번호를 한 번 더 지우려 하자 404 + ErrorObject JSON. 이미 지워서 `findById`가 빈 상자를 줬고 `orElseThrow`가 BusinessException을 던졌다.
+
+#### 헷갈렸던 것
+
+- 삭제에서도 `getBooks(bookRepository.findById(id))`처럼 목록 메서드로 감쌌었다. 번호 조회 때와 같은 실수다. 바로 위 수정 메서드 첫 줄에 이미 쓴 `findById(id).orElseThrow(...)` 모양 그대로 쓰면 된다.
+
+---
+
+#### 정리 : 상황별 응답
+
+| 상황 | 터진 것 | 처리 | 상태 | 응답 몸통 |
+|---|---|---|---|---|
+| 없는 번호 조회 | 없음 (`orElse`) | 컨트롤러가 직접 | 404 | 없음 |
+| 없는 isbn 조회, 없는 번호 수정 · 삭제 | BusinessException | 민원실 처리기 1 | 404 | ErrorObject |
+| 수정하다 isbn 중복 | DB 중복 에러 | 민원실 처리기 3 | 500 | ErrorObject |
+| GET 메서드를 만들기 전에 GET 요청 | 받을 창구 없음 | 스프링 기본 | 405 | `status`, `error`, `trace` |
 
 </details>
