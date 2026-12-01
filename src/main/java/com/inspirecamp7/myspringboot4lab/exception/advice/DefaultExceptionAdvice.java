@@ -1,6 +1,6 @@
 package com.inspirecamp7.myspringboot4lab.exception.advice;
 
-import com.inspirecamp7.myspringbootproject4lab.exception.BusinessException;
+import com.inspirecamp7.myspringboot4lab.exception.BusinessException;
 import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.Setter;
