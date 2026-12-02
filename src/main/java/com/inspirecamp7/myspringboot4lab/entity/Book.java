@@ -1,14 +1,16 @@
 package com.inspirecamp7.myspringboot4lab.entity;
 
 import jakarta.persistence.*;
-import lombok.Getter;
-import lombok.Setter;
+import lombok.*;
 import org.hibernate.annotations.DynamicUpdate;
 
 import java.time.LocalDate;
 
 @Entity
 @Table(name = "books")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
 @DynamicUpdate
 @Getter @Setter
 public class Book {
