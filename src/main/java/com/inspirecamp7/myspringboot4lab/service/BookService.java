@@ -73,15 +73,38 @@ public class BookService {
 
     @Transactional
     public BookDTO.BookResponse updateBook(Long id, BookDTO.BookUpdateRequest request) {
+
+        Book existBook = bookRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Book", "id", id));
+
         //변경이 필요한 필드만 업데이트
         if(request.getTitle() != null) {
             existBook.setTitle(request.getTitle());
         }
+
+        if(request.getAuthor() != null) {
+            existBook.setAuthor(request.getAuthor());
+        }
+
+        if(request.getPrice() != null) {
+            existBook.setPrice(request.getPrice());
+        }
+
+        if(request.getPublishDate() != null) {
+            existBook.setPublishDate(request.getPublishDate());
+        }
+
+        return BookDTO.BookResponse.fromEntity(existBook);
     }
 
     @Transactional
     public void deleteBook(Long id) {
-
+        if(!bookRepository.existsById(id)) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                    "Book", "id", id);
+        }
+        bookRepository.deleteById(id);
     }
 
 }
