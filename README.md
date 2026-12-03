@@ -10,7 +10,9 @@
 | `src/main/java/.../myspringboot4lab/config` | MyEnvironment, ProdConfig, TestConfig - 빌더와 프로파일 |
 | `src/main/java/.../myspringboot4lab/entity` | Book - books 테이블과 짝인 엔티티 (실습2-1) |
 | `src/main/java/.../myspringboot4lab/repository` | BookRepository - 도서 저장, 조회 (실습2-1) |
-| `src/main/java/.../myspringboot4lab/controller` | BookRestController - 도서 API 6개 (실습2-2) |
+| `src/main/java/.../myspringboot4lab/controller` | BookRestController - 도서 API 6개 (실습2-2, `lab_2-2` 브랜치) / BookController - Service만 부르는 컨트롤러 (실습2-3) |
+| `src/main/java/.../myspringboot4lab/controller/dto` | BookDTO - 신청서(Create, Update)와 영수증(Response) 상자 (실습2-3) |
+| `src/main/java/.../myspringboot4lab/service` | BookService - 중복 검사, 변환, 트랜잭션 (실습2-3) |
 | `src/main/java/.../myspringboot4lab/exception` | BusinessException, ErrorCode - 우리 예외와 오류 목록 (실습2-2) |
 | `src/main/java/.../myspringboot4lab/exception/advice` | ErrorObject, DefaultExceptionAdvice - 예외를 JSON 응답으로 (실습2-2) |
 | `src/test/java/.../myspringboot4lab/repository` | BookRepositoryTest - 등록, 조회, 수정, 삭제 테스트 (실습2-1) |
@@ -22,6 +24,7 @@
 | `images/lab1` | 실습1 캡처 (실습마다 폴더를 나눔) |
 | `images/lab2-1` | 실습2-1 캡처 |
 | `images/lab2-2` | 실습2-2 캡처 |
+| `images/lab2-3` | 실습2-3 캡처 |
 
 ## 실습 진행 현황
 
@@ -30,6 +33,7 @@
 | 실습1 | 프로젝트 생성, 설정값, 프로파일, 로깅, jar 실행 (1-1 ~ 1-9) | 완료 |
 | 실습2-1 | Book 엔티티, BookRepository, 테스트 5개 (MariaDB lab_db, `lab_2-1` 브랜치) | 완료 |
 | 실습2-2 | BookRestController, 예외 처리, Postman으로 API 6개 확인 (`lab_2-2` 브랜치) | 완료 |
+| 실습2-3 | Service, DTO, @Valid, ErrorCode, Stream으로 나눠 만든 API 7개 (`lab_2-3` 브랜치) | 완료 |
 
 ---
 
@@ -1139,5 +1143,509 @@ public class BookRestController {
 | 없는 isbn 조회, 없는 번호 수정 · 삭제 | BusinessException | 민원실 처리기 1 | 404 | ErrorObject |
 | 수정하다 isbn 중복 | DB 중복 에러 | 민원실 처리기 3 | 500 | ErrorObject |
 | GET 메서드를 만들기 전에 GET 요청 | 받을 창구 없음 | 스프링 기본 | 405 | `status`, `error`, `trace` |
+
+</details>
+
+---
+
+### 2026-12-02 ~ 12-04 ::: [Spring Boot 실습2-3] RestController + Service + Entity와 Repository + @Valid + DTO
+
+<details>
+<summary>실습2-3 펼쳐 보기</summary>
+
+- 브랜치 : `lab_2-3` (예외 클래스, Book, BookRepository가 필요해서 `lab_2-2`에서 갈라져 나옴)
+- 파일
+  - 새로 만듦 : `controller/dto/BookDTO.java`, `service/BookService.java`, `controller/BookController.java`
+  - 고침 : `entity/Book.java` (빌더용 어노테이션 세 개), `repository/BookRepository.java` (`existsByIsbn` 추가)
+  - 지움 : `controller/BookRestController.java` (2-2 버전은 `lab_2-2` 브랜치에 그대로 있음)
+  - 그대로 사용 : `exception` 패키지 네 파일 (과제 문서 "Advice, ErrorCode enum은 그대로 사용하면 됩니다")
+- 소요시간 : 약 __시간
+- 참고한 예제 (수업 레포 SpringBoot4_Project의 `student_2-1` 브랜치)
+  - `entity/Student.java` : 빌더가 붙은 엔티티
+  - `controller/dto/StudentDTO.java` : 요청 상자, 응답 상자
+  - `repository/StudentRepository.java` : `existsBy...`
+  - `service/StudentService.java` : 등록, 조회, 목록(Stream), 수정, 삭제
+  - `controller/StudentController.java` : Service만 부르는 컨트롤러
+  - TIL 2026-12-01 (DTO, 빌더 패턴, Bean Validation, Service, Stream API)
+
+#### 핵심 하나 : 일을 나눴다
+
+2-2에서는 컨트롤러 혼자 다 했다. 요청을 받고, DB를 찾고, 없으면 예외를 던지고, 엔티티를 그대로 돌려줬다. 2-3에서는 이 일을 나눴다. 과제 문서의 "관심사 분리"가 이 뜻이다.
+
+```
+Postman ──신청서 DTO──▶ BookController ──▶ BookService ──▶ BookRepository ──▶ DB
+Postman ◀──영수증 DTO── BookController ◀── BookService ◀── Book 엔티티 ◀───── DB
+```
+
+| 계층 | 하는 일 | 비유 |
+|---|---|---|
+| BookController | 요청을 받아 Service에 넘기고, 받은 결과를 상태 코드와 함께 포장해서 돌려준다 | 접수 창구 |
+| BookService | 중복 검사, 없는 책 검사, 신청서 ↔ 장부 바꾸기, 트랜잭션 | 실무 담당자 |
+| BookRepository | DB에서 찾고 저장하고 지운다 | 장부 보관실 |
+| BookDTO | 손님과 주고받는 신청서와 영수증 | 신청서 · 영수증 |
+| Book | DB 표와 1:1인 원본 | 원본 장부 |
+
+#### 만든 API
+
+| 하는 일 | 메서드 · 주소 | 성공 | 실패 |
+|---|---|---|---|
+| 등록 | POST `/api/books` | 201 | 400 (입력 검사), 409 (isbn 중복) |
+| 목록 | GET `/api/books` | 200 | - |
+| 번호로 하나 | GET `/api/books/{id}` | 200 | 404 |
+| isbn으로 하나 | GET `/api/books/isbn/{isbn}/` | 200 | 404 |
+| 저자로 목록 | GET `/api/books/author/{author}` | 200 | 없으면 빈 목록 `[]` |
+| 수정 (보낸 칸만) | PUT `/api/books/{id}` | 200 | 404, 400 (글자 수) |
+| 삭제 | DELETE `/api/books/{id}` | 204 | 404 |
+
+---
+
+#### 1. Book 엔티티에 빌더 붙이기
+
+```java
+@Entity
+@Table(name = "books")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@DynamicUpdate
+@Getter @Setter
+public class Book {
+```
+
+- `@Builder` → `Book.builder().title(...).author(...).build()`처럼 칸 이름을 부르며 값을 넣고 마지막에 `build()`로 완성한다. 햄버거 주문서처럼 칸을 보며 적고 마지막에 "주문 완료"라고 하는 것이다. DTO에서 Book을 만들 때 쓴다.
+- `@AllArgsConstructor` → 모든 칸을 한 번에 받는 생성자. `@Builder`가 마지막 `build()` 때 이걸 쓴다.
+- `@NoArgsConstructor` → 빈 생성자. JPA는 DB에서 꺼낸 줄을 객체로 만들 때 빈 생성자를 꼭 쓴다. 원래는 자바가 몰래 만들어 주지만, `@AllArgsConstructor`로 생성자가 하나 생기면 더는 안 만들어 준다. 그래서 셋을 같이 붙인다.
+- 수업 `Student.java`도 이 셋을 같이 붙였다.
+
+---
+
+#### 2. BookDTO : 신청서와 영수증
+
+핵심 하나: 엔티티는 원본 장부라 손님에게 직접 주지 않는다. 손님은 신청서를 내고 영수증을 받는다.
+
+- 엔티티를 그대로 주고받으면 DB 칸이 바뀔 때 API 모양도 같이 깨지고, 손님이 `id` 같은 칸까지 마음대로 보낼 수 있다(TIL 12/01 "엔티티를 그대로 쓰면 안 되는 이유").
+- DTO에는 값과 검사 어노테이션만 있고 업무 로직은 없다. 로직은 Service가 맡는다.
+- 상자 세 개를 `BookDTO` 한 파일 안에 `public static class`로 넣었다. 쓰는 쪽에서 `BookDTO.BookCreateRequest`처럼 어느 DTO의 어느 상자인지 한눈에 보인다.
+
+| 상자 | 언제 | 칸 | 검사 | 메서드 |
+|---|---|---|---|---|
+| BookCreateRequest | 등록 신청서 | title, author, isbn, price, publishDate | 다 필수 | `toEntity()` : 신청서 → Book |
+| BookUpdateRequest | 수정 신청서 | title, author, price, publishDate (isbn 없음) | 글자 수만 | 없음 |
+| BookResponse | 영수증 | id + 다섯 칸 | 없음 | `fromEntity(Book)` : Book → 영수증 |
+
+```java
+public class BookDTO {
+    //도서 생성 시 사용되는 DTO
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class BookCreateRequest {
+
+        @NotBlank(message = "도서명 입력이 필요합니다")
+        @Size(max = 100, message = "도서명은 100자를 넘을 수 없습니다.")
+        private String title;
+
+        @NotBlank(message = "저자명 입력이 필요합니다")
+        @Size(max = 30, message = "저자명은 30자를 넘을 수 없습니다.")
+        private String author;
+
+        @NotBlank(message = "ISBN 입력이 필요합니다")
+        @Size(max = 13, message = "ISBN은 13자를 넘을 수 없습니다.")
+        private String isbn;
+
+        @NotNull(message = "가격 등록이 필요합니다.")
+        private Integer price;
+
+        @NotNull(message = "입고일 입력이 필요합니다.")
+        private LocalDate publishDate;
+
+        public Book toEntity() {
+            return Book.builder()
+                    .title(title)
+                    .author(author)
+                    .isbn(isbn)
+                    .price(price)
+                    .publishDate(publishDate)
+                    .build();
+        }
+    }
+    //도서 정보 업데이트 시 사용되는 DTO
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class BookUpdateRequest {
+
+        private Integer price;
+
+        @Size(max = 100, message = "도서명은 100자를 넘을 수 없습니다.")
+        private String title;
+
+        @Size(max = 30, message = "저자명은 30자를 넘을 수 없습니다.")
+        private String author;
+
+        private LocalDate publishDate;
+    }
+    //클라이언트에게 반환되는 도서 정보 DTO
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class BookResponse {
+        private Long id;
+        private String title;
+        private String author;
+        private String isbn;
+        private Integer price;
+        private LocalDate publishDate;
+
+        public static BookResponse fromEntity(Book book) {
+            return BookResponse.builder()
+                    .id(book.getId())
+                    .title(book.getTitle())
+                    .author(book.getAuthor())
+                    .isbn(book.getIsbn())
+                    .price(book.getPrice())
+                    .publishDate(book.getPublishDate())
+                    .build();
+        }
+    }
+}
+```
+
+#### 원리 : 검사 어노테이션
+
+신청서 칸마다 "필수", "몇 자 이내" 도장을 찍어 두고, 접수 창구(컨트롤러의 `@Valid`)에서 도장대로 검사한다. 검사에 걸리면 `message`의 문장이 응답에 나간다.
+
+| 어노테이션 | 막는 것 | 쓸 수 있는 칸 |
+|---|---|---|
+| `@NotNull` | `null` | 숫자, 날짜, 글자 다 |
+| `@NotEmpty` | `null`, `""` | 글자 |
+| `@NotBlank` | `null`, `""`, `"   "` | 글자 |
+| `@Size(max = 100)` | 길이 100 넘는 것. `null`은 통과 | 글자 |
+
+- 등록 신청서는 다 필수라 글자 칸은 `@NotBlank`, 숫자 · 날짜 칸은 `@NotNull`을 붙였다.
+- 수정 신청서는 바꿀 칸만 보내게 하려고 "비우면 안 됨" 도장을 하나도 안 붙였다. `@Size`는 `null`이면 통과라서 "안 보내도 되지만, 보내면 글자 수 제한"이 된다.
+
+#### 원리 : toEntity와 fromEntity
+
+- `toEntity()` → 이미 만들어진 신청서에게 "너로 Book 만들어 줘" 하고 부른다. 그래서 `static`이 없고, 자기 칸(`title` 등)을 이름만으로 쓴다.
+- `fromEntity(Book)` → 아직 영수증이 없을 때 밖에서 Book을 받아 새 영수증을 만든다. 그래서 `static`이고, `BookDTO.BookResponse.fromEntity(book)`처럼 상자 이름으로 부른다.
+
+#### 헷갈렸던 것
+
+- 빌더 코드를 메서드 없이 상자 안에 바로 썼었다. 클래스 안 바로 아래에는 칸이나 메서드만 올 수 있다. 일을 시키는 코드는 메서드 `{ }` 안에 넣고, 만든 걸 `return`으로 돌려줘야 한다.
+- `toEntity()` 안에서 수업처럼 `request.getTitle()`을 썼었다. 이 메서드는 신청서 안에 있어서 `request`라는 변수가 없다. 자기 칸 이름 `title`을 그대로 쓴다.
+- 수정 신청서에 `@NotEmpty`를 붙였었다. 바꿀 칸만 보내는 게 안 되고, `@NotEmpty`는 글자 전용이라 `Integer`, `LocalDate`에 붙이면 검사할 때 에러가 난다.
+- 과제 문서의 `if(request.getTitle() != null)` 코드를 DTO 안에 넣었었다. 그건 Service의 수정 메서드에 들어갈 업무 로직이다.
+- `Response`를 치다가 톰캣 내부 클래스 `org.apache.coyote.Response`가 import 됐었다. 내 상자 이름은 `BookResponse`다.
+- 검사 어노테이션은 `jakarta.validation.constraints` 것을 골라야 한다. 같은 이름이 다른 패키지에도 있어서, 잘못 고르면 빨간 줄 없이 검사만 안 된다.
+
+---
+
+#### 3. BookRepository : existsByIsbn 추가
+
+```java
+public interface BookRepository extends JpaRepository<Book, Long> {
+
+    Optional<Book> findByIsbn(String isbn);
+    List<Book> findByAuthor(String author);
+    boolean existsByIsbn(String isbn);
+}
+```
+
+- `findBy...`는 찾은 걸 상자(Optional)나 목록(List)으로 주고, `existsBy...`는 그런 줄이 있는지만 `true / false`로 알려 준다.
+- 등록할 때 같은 isbn이 이미 있는지 검사하는 데 쓴다. 수업 `StudentRepository`의 `existsByStudentNumber`와 같은 모양이다.
+
+---
+
+#### 4. BookService
+
+```java
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class BookService {
+
+    private final BookRepository bookRepository;
+
+    public List<BookDTO.BookResponse> getAllBooks() {
+        return bookRepository.findAll()
+                .stream()
+                .map(BookDTO.BookResponse::fromEntity)
+                .toList();
+    }
+
+    public BookDTO.BookResponse getBookById(Long id) {
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Book", "id", id));
+        return BookDTO.BookResponse.fromEntity(book);
+    }
+
+    public BookDTO.BookResponse getBookByIsbn(String isbn) {
+        Book book = bookRepository.findByIsbn(isbn)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Book", "isbn", isbn));
+        return BookDTO.BookResponse.fromEntity(book);
+    }
+
+    public List<BookDTO.BookResponse> getBooksByAuthor(String author) {
+        return bookRepository.findByAuthor(author)
+                .stream()
+                .map(BookDTO.BookResponse::fromEntity)
+                .toList();
+    }
+
+    @Transactional
+    public BookDTO.BookResponse createBook(BookDTO.BookCreateRequest request) {
+        //ISBN이 중복되는지 체크. 중복이면 익셉션이 발생하게 한다.
+        if(bookRepository.existsByIsbn(request.getIsbn())) {
+            throw new BusinessException(ErrorCode.ISBN_DUPLICATE,request.getIsbn());
+        }
+        //Request DTO => Entity로 변환
+        Book book = request.toEntity();
+        Book savedBook = bookRepository.save(book);
+        //Entity => Response DTO로 변환
+        return BookDTO.BookResponse.fromEntity(savedBook);
+    }
+
+    @Transactional
+    public BookDTO.BookResponse updateBook(Long id, BookDTO.BookUpdateRequest request) {
+
+        Book existBook = bookRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Book", "id", id));
+
+        //변경이 필요한 필드만 업데이트
+        if(request.getTitle() != null) {
+            existBook.setTitle(request.getTitle());
+        }
+        if(request.getAuthor() != null) {
+            existBook.setAuthor(request.getAuthor());
+        }
+        if(request.getPrice() != null) {
+            existBook.setPrice(request.getPrice());
+        }
+        if(request.getPublishDate() != null) {
+            existBook.setPublishDate(request.getPublishDate());
+        }
+
+        return BookDTO.BookResponse.fromEntity(existBook);
+    }
+
+    @Transactional
+    public void deleteBook(Long id) {
+        if(!bookRepository.existsById(id)) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                    "Book", "id", id);
+        }
+        bookRepository.deleteById(id);
+    }
+}
+```
+
+#### 원리 : 클래스 위 어노테이션
+
+- `@Service` → 업무를 맡는 빈이라는 표시. `@Component`와 하는 일은 같고 역할이 이름으로 보이게 한 것이다.
+- `@Transactional(readOnly = true)` → 클래스 전체를 기본으로 "읽기만 하는 트랜잭션"으로 묶는다. 조회 메서드는 이걸로 충분하다.
+- 메서드 위 `@Transactional` → 등록, 수정, 삭제처럼 쓰는 메서드에만 다시 붙여서 쓰기를 허락한다. 메서드에 붙인 게 우선이다.
+- `@RequiredArgsConstructor` + `private final` → 롬복이 생성자를 만들고 스프링이 BookRepository를 넣어 준다.
+
+#### 원리 : ErrorCode로 예외 던지기
+
+2-2에서는 `new BusinessException("도서를 찾을 수 없습니다.", HttpStatus.NOT_FOUND)`처럼 문장을 직접 썼다. 이번엔 ErrorCode 메뉴판에서 이름을 부르고 빈칸에 들어갈 값만 넘긴다.
+
+| ErrorCode | 메시지 틀 | 넘긴 값 | 나온 메시지 | 상태 |
+|---|---|---|---|---|
+| `RESOURCE_NOT_FOUND` | `%s not found with %s: %s` | `"Book", "id", id` | `Book not found with id: 8` | 404 |
+| `RESOURCE_NOT_FOUND` | 위와 같음 | `"Book", "isbn", isbn` | `Book not found with isbn: 9788956746433` | 404 |
+| `ISBN_DUPLICATE` | `Book already exists with ISBN: %s` | `isbn` | `Book already exists with ISBN: 9788956746425` | 409 |
+
+빈칸 `%s` 개수만큼 값을 순서대로 넘긴다. 이렇게 하면 같은 오류는 어디서 던지든 같은 문장, 같은 상태로 나간다.
+
+#### 원리 : 목록은 Stream으로 바꾼다
+
+책이 여러 권이라 한 권씩 영수증으로 바꿔야 한다. 컨베이어 벨트로 보면 네 단계다.
+
+1. `findAll()` → 장부 목록 `List<Book>`
+2. `.stream()` → 목록을 벨트에 올린다. 한 권씩 흘러간다.
+3. `.map(BookDTO.BookResponse::fromEntity)` → 벨트 위 기계. 흘러오는 책을 하나씩 영수증으로 바꾼다. `book -> BookDTO.BookResponse.fromEntity(book)` 람다를 줄여 쓴 것이다(메서드 참조).
+4. `.toList()` → 벨트 끝에서 영수증들을 다시 목록으로 담는다.
+
+`getBooksByAuthor`도 1단계만 `findByAuthor(author)`로 바뀌고 나머지는 같다.
+
+#### 원리 : 수정은 보낸 칸만, save 없이
+
+- 칸마다 `if(... != null)`로 감싸서 보낸 칸만 바꾼다. 가격만 보내면 가격만 바뀌고 나머지는 그대로다.
+- `save()`를 안 부른다. Service 메서드에 `@Transactional`이 있어서, set만 해도 끝날 때 하이버네이트가 처음 모습과 비교해 바뀐 칸만 update를 보낸다(더티 체킹). 2-2 컨트롤러는 트랜잭션이 없어서 `save()`를 꼭 불러야 했다.
+
+#### 원리 : 삭제는 있는지 먼저 확인
+
+- `existsById(id)`로 먼저 확인하고, `!`(없으면) 404 예외를 던진다. 통과했으면 있는 게 확실하니까 `deleteById(id)`로 지운다.
+- `deleteById`만 쓰면 번호가 없어도 조용히 넘어가서 404를 줄 수 없다. 2-2에서는 `findById` + `delete(책)`로 같은 문제를 풀었다.
+
+#### 헷갈렸던 것
+
+- 클래스 위에 `@RequiredArgsConstructor`를 빠뜨렸었다. `private final` 칸을 채워 줄 생성자가 없어서 "초기화되지 않았다"는 빨간 줄이 났다.
+- 영수증 이름을 수업 그대로 `BookDTO.Response`로 썼었다. 내 상자 이름은 `BookResponse`다.
+- `request.getToEntity()`로 불렀었다. `getIsbn()`은 `@Data`가 칸 이름 앞에 `get`을 붙여 자동으로 만든 것이고, `toEntity()`는 내가 이 이름으로 직접 만든 메서드다. 직접 만든 메서드는 만든 이름 그대로 부른다.
+- `findByAuthor()`를 괄호를 비운 채 불렀었다. 어느 저자를 찾을지 넘겨야 한다.
+- 수정에서 찾아온 책 변수를 `book`으로 받고 아래에서는 `existBook`이라고 불렀었다. 한 이름으로 맞춰야 한다.
+- 수정의 `if` 네 개가 다 `request.getTitle() != null`이었다. 이러면 제목만 보내도 나머지 칸이 `null`로 덮인다. 각 `if`는 바로 아래에서 꺼내는 그 칸을 검사해야 한다.
+- 가격과 날짜를 `setTitle(...)`에 넣었었다. 꺼낸 칸과 같은 칸의 setter를 써야 한다.
+- 수정에는 수업처럼 isbn 중복 검사가 필요 없다. 수정 신청서에 isbn 칸이 없어서 isbn은 바꿀 수 없다.
+
+---
+
+#### 5. BookController
+
+```java
+@RestController
+@RequestMapping("/api/books")
+@RequiredArgsConstructor
+public class BookController {
+
+    private final BookService bookService;
+
+    //전체 도서 조회
+    @GetMapping
+    public ResponseEntity<List<BookDTO.BookResponse>> getAllBooks() {
+        List<BookDTO.BookResponse> books = bookService.getAllBooks();
+        return ResponseEntity.ok(books);
+    }
+    // id로 도서 조회
+    @GetMapping("/{id}")
+    public ResponseEntity<BookDTO.BookResponse> getBookById(@PathVariable Long id) {
+        BookDTO.BookResponse book = bookService.getBookById(id);
+        return ResponseEntity.ok(book);
+    }
+    //isbn 조회
+    @GetMapping("/isbn/{isbn}/")
+    public ResponseEntity<BookDTO.BookResponse> getBookByIsbn(@PathVariable String isbn) {
+        BookDTO.BookResponse book = bookService.getBookByIsbn(isbn);
+        return ResponseEntity.ok(book);
+    }
+    //저자로 도서 조회
+    @GetMapping("/author/{author}")
+    public ResponseEntity<List<BookDTO.BookResponse>> getBooksByAuthor(@PathVariable String author) {
+        List<BookDTO.BookResponse> books = bookService.getBooksByAuthor(author);
+        return ResponseEntity.ok(books);
+    }
+    // 도서등록
+    @PostMapping
+    public ResponseEntity<BookDTO.BookResponse> createBook(
+            @Valid @RequestBody BookDTO.BookCreateRequest createRequest) {
+        BookDTO.BookResponse createBook = bookService.createBook(createRequest);
+        return new ResponseEntity<>(createBook, HttpStatus.CREATED);
+    }
+    // 도서 수정
+    @PutMapping("/{id}")
+    public ResponseEntity<BookDTO.BookResponse> updateBook(
+            @PathVariable Long id,
+            @Valid @RequestBody BookDTO.BookUpdateRequest updateRequest) {
+        BookDTO.BookResponse updatedBook = bookService.updateBook(id, updateRequest);
+        return ResponseEntity.ok(updatedBook);
+    }
+    // 도서 삭제
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteBook(@PathVariable Long id) {
+        bookService.deleteBook(id);
+        return ResponseEntity.noContent().build();
+    }
+}
+```
+
+#### 원리
+
+- 컨트롤러는 이제 BookRepository를 모른다. `private final BookService`만 받아서, 요청을 넘기고 받은 결과를 포장만 한다.
+- `@Valid` → 이게 붙어야 신청서의 검사 도장이 실제로 돌아간다. 안 붙이면 도장만 있고 아무 검사도 안 한다.
+- 검사에 걸리면 스프링이 `MethodArgumentNotValidException`을 던지고, 민원실(DefaultExceptionAdvice)의 입력값 검사 처리기가 400과 칸별 메시지로 답한다.
+- 없는 책은 Service가 예외를 던지고 민원실이 404로 답한다. 그래서 컨트롤러에는 `if`나 `orElse`가 하나도 없다.
+
+| 응답 | 쓴 곳 | 상태 | 뜻 |
+|---|---|---|---|
+| `new ResponseEntity<>(영수증, HttpStatus.CREATED)` | 등록 | 201 | 새로 만들어졌다 |
+| `ResponseEntity.ok(영수증)` | 조회, 수정 | 200 | 성공 + 몸통 |
+| `ResponseEntity.noContent().build()` | 삭제 | 204 | 성공했는데 돌려줄 내용이 없다. `ResponseEntity<Void>`의 `Void`가 "몸통 없음" 표시다 |
+
+- 2-2의 BookRestController도 주소가 `/api/books`라서, 둘 다 있으면 같은 주소에 메서드가 두 개라 앱이 켜질 때 `Ambiguous mapping` 에러가 난다. 그래서 지웠다.
+
+#### 헷갈렸던 것
+
+- 수업 주소 `/api/students`가 그대로 남았었다.
+- 처음 메서드에 등록과 수정이 섞였었다. `@PostMapping`, `createBook` 호출, 201은 등록인데, 메서드 이름은 `updateBook`, 받는 상자는 수정 신청서였다. Service의 `createBook`은 등록 신청서만 받아서 타입이 안 맞는다는 빨간 줄이 났다.
+- 서비스 칸을 `public final`로 썼었다. 다른 클래스가 마음대로 건드리지 못하게 `private final`로 둔다.
+- 수정과 삭제 머리를 `@PostMapping`으로 미리 써 뒀었다. 등록과 주소 · 방식이 겹친다. 수정은 `@PutMapping("/{id}")`, 삭제는 `@DeleteMapping("/{id}")`다.
+- 매개변수 `Long id`에 `@PathVariable`을 빠뜨렸었다. 없으면 스프링이 주소에서 번호를 안 꺼내서 `null`이 들어온다.
+- 수정 메서드를 복사해서 삭제를 만들다 보니 `@RequestBody` 신청서가 남았었다. 삭제는 보낼 내용이 없어서 번호만 받는다. Service의 `deleteBook`은 `void`라 변수에 받지 않고 부르기만 한다.
+
+---
+
+#### 6. Postman 확인
+
+DB에는 2-2 마지막에 남은 홍길동 책(isbn …425)이 있는 상태에서 시작했다.
+
+![등록 isbn 중복](./images/lab2-3/01-post-duplicate-isbn-409.png)
+
+- 사진 설명 : 이미 있는 홍길동 책을 다시 등록 → **409 Conflict**. Service의 `existsByIsbn`이 `true`라 `ISBN_DUPLICATE`를 던졌다. 2-2에서는 같은 상황이 DB 에러라 500이었는데, 이번엔 Service가 미리 검사해서 "충돌"이라는 정확한 상태로 답한다.
+
+![등록 성공](./images/lab2-3/02-post-create-201.png)
+
+- 사진 설명 : 박둘리 책 등록 → **201 Created** + 영수증. 2-2에서는 200이었다.
+
+![등록 입력 검사](./images/lab2-3/03-post-blank-title-400.png)
+
+- 사진 설명 : 제목을 비워서 보냄 → **400 Bad Request**. `@NotBlank`에 걸렸고, `errors` 안에 어느 칸이 왜 틀렸는지 칸 이름별로 나온다.
+  - 이 응답은 ErrorObject가 아니라 Advice 안의 `ValidationErrorResponse` 모양이라 칸 이름이 다르다(`statusCode` 대신 `status`, 그리고 `errors`).
+  - `timestamp`도 `LocalDateTime` 그대로라 `2026-12-04T01:26:58...` 모양이다.
+
+![번호 조회](./images/lab2-3/04-get-book-by-id-5.png)
+
+![번호 조회 404](./images/lab2-3/05-get-book-by-id-8-404.png)
+
+- 사진 설명 : 5번은 200 + 영수증, 없는 8번은 404 + `Book not found with id: 8`. 2-2에서는 같은 404여도 몸통이 비어 있었는데, 이번엔 ErrorCode 메시지가 온다.
+
+![isbn 조회](./images/lab2-3/06-get-book-by-isbn.png)
+
+![isbn 조회 404](./images/lab2-3/09-get-book-by-isbn-404.png)
+
+- 사진 설명 : 매핑에 끝 `/`를 붙여서 Postman 주소 끝에도 `/`를 붙였다. 없는 isbn은 404 + `Book not found with isbn: ...`.
+
+![저자 조회](./images/lab2-3/07-get-books-by-author.png)
+
+![저자 일부만](./images/lab2-3/08-get-books-by-author-partial-empty.png)
+
+- 사진 설명 : `박둘리` → 대괄호 안에 한 권. `박`만 보내면 빈 목록 `[]`.
+  - `findByAuthor`는 `where author = ?`라서 글자가 똑같은 것만 찾는다. 일부만 맞아도 찾으려면 수업 `findByCustomerNameContains`처럼 `Containing` 같은 말을 붙여야 한다.
+  - List는 못 찾아도 404가 아니라 빈 목록을 준다.
+
+![부분 수정](./images/lab2-3/10-put-partial-price-only.png)
+
+- 사진 설명 : PUT에 `{"price": 33000}`만 보냄 → 200. 가격만 바뀌고 나머지 칸은 그대로다. 2-2의 PUT은 다섯 칸을 다 보내야 했다.
+
+![삭제](./images/lab2-3/11-delete-204.png)
+
+![다시 삭제](./images/lab2-3/12-delete-again-404.png)
+
+- 사진 설명 : 삭제 → **204 No Content**, 몸통 없음. 같은 번호를 다시 지우면 `existsById`에서 걸려 404.
+
+---
+
+#### 정리 : 2-2와 2-3 비교
+
+| | 2-2 | 2-3 |
+|---|---|---|
+| 컨트롤러가 받는 것 | Book 엔티티 | 신청서 DTO |
+| 돌려주는 것 | Book 엔티티 | 영수증 DTO |
+| 업무 로직 | 컨트롤러 | Service |
+| 입력 검사 | 없음 | `@Valid` → 400 + 칸별 메시지 |
+| isbn 중복 등록 | DB 에러 → 500 | Service가 미리 검사 → 409 |
+| 없는 번호 조회 | 404, 몸통 없음 (map / orElse) | 404 + ErrorCode 메시지 |
+| 등록 성공 | 200 | 201 |
+| 수정 | 다섯 칸 통째, `save()` 필요 | 보낸 칸만, 더티 체킹이라 `save()` 없음 |
+| 삭제 성공 | 200 + 안내 글 | 204, 몸통 없음 |
+| 예외 문장 | 던질 때마다 직접 씀 | ErrorCode 메뉴판에서 이름만 부름 |
 
 </details>
