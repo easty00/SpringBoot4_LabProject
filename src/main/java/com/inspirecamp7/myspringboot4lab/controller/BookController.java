@@ -1,7 +1,6 @@
 package com.inspirecamp7.myspringboot4lab.controller;
 
 import com.inspirecamp7.myspringboot4lab.controller.dto.BookDTO;
-import com.inspirecamp7.myspringboot4lab.entity.Book;
 import com.inspirecamp7.myspringboot4lab.service.BookService;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
@@ -20,45 +19,58 @@ public class BookController {
 
     //전체 도서 조회
     @GetMapping
-    public ResponseEntity<List<BookDTO.BookResponse>> getAllBooks() {
-        List<BookDTO.BookResponse> books = bookService.getAllBooks();
+    public ResponseEntity<List<BookDTO.Response>> getAllBooks() {
+        List<BookDTO.Response> books = bookService.getAllBooks();
         return ResponseEntity.ok(books);
     }
     // id로 도서 조회
     @GetMapping("/{id}")
-    public ResponseEntity<BookDTO.BookResponse> getBookById(@PathVariable Long id) {
+    public ResponseEntity<BookDTO.Response> getBookById(@PathVariable Long id) {
 
-        BookDTO.BookResponse book = bookService.getBookById(id);
+        BookDTO.Response book = bookService.getBookById(id);
         return ResponseEntity.ok(book);
     }
     //isbn 조회
-    @GetMapping("/isbn/{isbn}/")
-    public ResponseEntity<BookDTO.BookResponse> getBookByIsbn(@PathVariable String isbn) {
-        BookDTO.BookResponse book = bookService.getBookByIsbn(isbn);
+    @GetMapping("/isbn/{isbn}")
+    public ResponseEntity<BookDTO.Response> getBookByIsbn(@PathVariable String isbn) {
+        BookDTO.Response book = bookService.getBookByIsbn(isbn);
         return ResponseEntity.ok(book);
     }
     //저자로 도서 조회
-    @GetMapping("/author/{author}")
-    public ResponseEntity<List<BookDTO.BookResponse>> getBooksByAuthor(@PathVariable String author) {
-        List<BookDTO.BookResponse> books = bookService.getBooksByAuthor(author);
+    @GetMapping("/search/author")
+    public ResponseEntity<List<BookDTO.Response>> searchByAuthor(@RequestParam String author) {
+        List<BookDTO.Response> books = bookService.getBooksByAuthor(author);
+        return ResponseEntity.ok(books);
+    }
+
+//    @GetMapping("/author/{author}")
+//    public ResponseEntity<List<BookDTO.Response>> getBooksByAuthor(@PathVariable String author) {
+//        List<BookDTO.Response> books = bookService.getBooksByAuthor(author);
+//        return ResponseEntity.ok(books);
+//    }
+
+    // 제목으로 도서 조회
+    @GetMapping("/search/title")
+    public ResponseEntity<List<BookDTO.Response>> searchByTitle(@RequestParam String title) {
+        List<BookDTO.Response> books = bookService.getBooksByTitle(title);
         return ResponseEntity.ok(books);
     }
 
         // 도서등록
     @PostMapping
-    public ResponseEntity<BookDTO.BookResponse> createBook(
-            @Valid @RequestBody BookDTO.BookCreateRequest createRequest) {
+    public ResponseEntity<BookDTO.Response> createBook(
+            @Valid @RequestBody BookDTO.Request createRequest) {
 
-        BookDTO.BookResponse createBook = bookService.createBook(createRequest);
+        BookDTO.Response createBook = bookService.createBook(createRequest);
         return new ResponseEntity<>(createBook, HttpStatus.CREATED);
 
     }
 
     @PutMapping("/{id}")
-    public ResponseEntity<BookDTO.BookResponse> updateBook(
+    public ResponseEntity<BookDTO.Response> updateBook(
             @PathVariable Long id,
-            @Valid @RequestBody BookDTO.BookUpdateRequest updateRequest) {
-        BookDTO.BookResponse updatedBook = bookService.updateBook(id, updateRequest);
+            @Valid @RequestBody BookDTO.Request updateRequest) {
+        BookDTO.Response updatedBook = bookService.updateBook(id, updateRequest);
         return ResponseEntity.ok(updatedBook);
     }
 

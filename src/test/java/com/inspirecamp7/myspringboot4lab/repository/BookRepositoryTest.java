@@ -5,6 +5,7 @@ import com.inspirecamp7.myspringboot4lab.entity.BookDetail;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -13,6 +14,7 @@ import java.util.Optional;
 import static org.assertj.core.api.Assertions.assertThat;
 
 @DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
 public class BookRepositoryTest {
 
     @Autowired
@@ -129,18 +131,24 @@ public class BookRepositoryTest {
                 .title("Clean Code")
                 .author("Robert C. Martin")
                 .isbn("9780132350884")
+                .price(30000)
+                .publishDate(LocalDate.of(2008, 8, 1))
                 .build();
 
         Book book2 = Book.builder()
                 .title("Clean Architecture")
                 .author("Robert C. Martin")
                 .isbn("9780134494166")
+                .price(32000)
+                .publishDate(LocalDate.of(2017, 9, 10))
                 .build();
 
         Book book3 = Book.builder()
                 .title("Effective Java")
                 .author("Joshua Bloch")
                 .isbn("9780134685991")
+                .price(36000)
+                .publishDate(LocalDate.of(2017, 12, 27))
                 .build();
 
         bookRepository.saveAll(List.of(book1, book2, book3));
