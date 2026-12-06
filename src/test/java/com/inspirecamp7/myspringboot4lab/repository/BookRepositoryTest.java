@@ -1,11 +1,10 @@
 package com.inspirecamp7.myspringboot4lab.repository;
 
 import com.inspirecamp7.myspringboot4lab.entity.Book;
+import com.inspirecamp7.myspringboot4lab.entity.BookDetail;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
-import org.springframework.boot.test.context.SpringBootTest;
-import org.springframework.test.annotation.Rollback;
-import org.springframework.transaction.annotation.Transactional;
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -13,97 +12,177 @@ import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
-@SpringBootTest
-class BookRepositoryTest {
+@DataJpaTest
+public class BookRepositoryTest {
 
     @Autowired
-    BookRepository bookRepository;
+    private BookRepository bookRepository;
+
+    @Autowired
+    private BookDetailRepository bookDetailRepository;
 
     @Test
-    @Transactional
-    @Rollback(value = false)
-    void  testCreateBook() {
-        //Given (준비단계)
-        Book book1 = new Book();
-        book1.setTitle("스프링 부트 입문");
-        book1.setAuthor("홍길동");
-        book1.setIsbn("9788956746425");
-        book1.setPrice(30000);
-        book1.setPublishDate(LocalDate.of(2025, 5, 7));
+    public void createBookWithBookDetail() {
+        // Given
+        Book book = Book.builder()
+                .title("Clean Code")
+                .author("Robert C. Martin")
+                .isbn("9780132350884")
+                .price(45)
+                .publishDate(LocalDate.of(2008, 8, 1))
+                .build();
 
-        //When  (실행단계)
-        Book addedBook1 = bookRepository.save(book1);
+        BookDetail bookDetail = BookDetail.builder()
+                .description("A handbook of agile software craftsmanship")
+                .language("English")
+                .pageCount(464)
+                .publisher("Prentice Hall")
+                .coverImageUrl("https://example.com/cleancode.jpg")
+                .edition("1st")
+                .book(book)
+                .build();
 
-        //Then  (검증단계)
-        assertThat(addedBook1).isNotNull();
-        assertThat(addedBook1.getId()).isNotNull();
-        assertThat(addedBook1.getTitle()).isEqualTo("스프링 부트 입문");
+        book.setBookDetail(bookDetail);
 
-        //Given (준비단계)
-        Book book2 = new Book();
-        book2.setTitle("JPA 프로그래밍");
-        book2.setAuthor("박둘리");
-        book2.setIsbn("9788956746432");
-        book2.setPrice(35000);
-        book2.setPublishDate(LocalDate.of(2025, 4, 30));
-        //When  (실행단계)
-        Book addedBook2 = bookRepository.save(book2);
-        //Then  (검증단계)
-        assertThat(addedBook2).isNotNull();
-        assertThat(addedBook2.getId()).isNotNull();
-        assertThat(addedBook2.getAuthor()).isEqualTo("박둘리");
+        // When
+        Book savedBook = bookRepository.save(book);
 
+        // Then
+        assertThat(savedBook).isNotNull();
+        assertThat(savedBook.getId()).isNotNull();
+        assertThat(savedBook.getTitle()).isEqualTo("Clean Code");
+        assertThat(savedBook.getIsbn()).isEqualTo("9780132350884");
+        assertThat(savedBook.getBookDetail()).isNotNull();
+        assertThat(savedBook.getBookDetail().getPublisher()).isEqualTo("Prentice Hall");
+        assertThat(savedBook.getBookDetail().getPageCount()).isEqualTo(464);
     }
 
     @Test
-    @Transactional(readOnly = true)
-    void  testFindByIsbn() {
+    public void findBookByIsbn() {
+        // Given
+        Book book = Book.builder()
+                .title("Clean Code")
+                .author("Robert C. Martin")
+                .isbn("9780132350884")
+                .price(45)
+                .publishDate(LocalDate.of(2008, 8, 1))
+                .build();
 
-        Optional<Book> optionalBook = bookRepository.findByIsbn("9788956746425");
+        BookDetail bookDetail = BookDetail.builder()
+                .description("A handbook of agile software craftsmanship")
+                .language("English")
+                .pageCount(464)
+                .publisher("Prentice Hall")
+                .coverImageUrl("https://example.com/cleancode.jpg")
+                .edition("1st")
+                .book(book)
+                .build();
 
-        assertThat(optionalBook).isNotEmpty();
-        //Optional이 담고 있는 Book이 값을 가지고 있으면?
-        if(optionalBook.isPresent()) {
-            Book existBook = optionalBook.get();
-            assertThat(existBook.getIsbn()).isEqualTo("9788956746425");
-        }
-        optionalBook.ifPresent(book -> System.out.println(book.getTitle()));
+        book.setBookDetail(bookDetail);
+        bookRepository.save(book);
 
+        // When
+        Optional<Book> foundBook = bookRepository.findByIsbn("9780132350884");
+
+        // Then
+        assertThat(foundBook).isPresent();
+        assertThat(foundBook.get().getTitle()).isEqualTo("Clean Code");
     }
 
     @Test
-    @Transactional(readOnly = true)
-    void  testFindByAuthor() {
-        List<Book> listBook = bookRepository.findByAuthor("박둘리");
-        assertThat(listBook).isNotEmpty();
-        assertThat(listBook.get(0).getAuthor()).isEqualTo("박둘리");
+    public void findByIdWithBookDetail() {
+        // Given
+        Book book = Book.builder()
+                .title("Clean Code")
+                .author("Robert C. Martin")
+                .isbn("9780132350884")
+                .price(45)
+                .publishDate(LocalDate.of(2008, 8, 1))
+                .build();
 
-        listBook.forEach(book -> System.out.println(book.getTitle()));
+        BookDetail bookDetail = BookDetail.builder()
+                .description("A handbook of agile software craftsmanship")
+                .language("English")
+                .pageCount(464)
+                .publisher("Prentice Hall")
+                .coverImageUrl("https://example.com/cleancode.jpg")
+                .edition("1st")
+                .book(book)
+                .build();
+
+        book.setBookDetail(bookDetail);
+        Book savedBook = bookRepository.save(book);
+
+        // When
+        Optional<Book> foundBook = bookRepository.findByIdWithBookDetail(savedBook.getId());
+
+        // Then
+        assertThat(foundBook).isPresent();
+        assertThat(foundBook.get().getBookDetail()).isNotNull();
+        assertThat(foundBook.get().getBookDetail().getPublisher()).isEqualTo("Prentice Hall");
     }
 
     @Test
-    @Transactional
-    @Rollback(value = false)
-    void  testUpdateBook() {
-        Book book = bookRepository.findByIsbn("9788956746425").orElseGet(() -> new Book());
-        book.setPrice(30000);
-        assertThat(book.getPrice()).isEqualTo(30000);
+    public void findBooksByAuthor() {
+        // Given
+        Book book1 = Book.builder()
+                .title("Clean Code")
+                .author("Robert C. Martin")
+                .isbn("9780132350884")
+                .build();
 
+        Book book2 = Book.builder()
+                .title("Clean Architecture")
+                .author("Robert C. Martin")
+                .isbn("9780134494166")
+                .build();
+
+        Book book3 = Book.builder()
+                .title("Effective Java")
+                .author("Joshua Bloch")
+                .isbn("9780134685991")
+                .build();
+
+        bookRepository.saveAll(List.of(book1, book2, book3));
+
+        // When
+        List<Book> martinBooks = bookRepository.findByAuthorContainingIgnoreCase("martin");
+
+        // Then
+        assertThat(martinBooks).hasSize(2);
+        assertThat(martinBooks).extracting(Book::getTitle)
+                .containsExactlyInAnyOrder("Clean Code", "Clean Architecture");
     }
 
     @Test
-    @Transactional
-    void  testDeleteBook() {
-        Book existBook = bookRepository.findByIsbn("9788956746432")
-                .orElseThrow(() -> new RuntimeException("도서를 찾을 수 없습니다."));
-        assertThat(existBook.getIsbn()).isNotNull();
+    public void findBookDetailByBookId() {
+        // Given
+        Book book = Book.builder()
+                .title("Clean Code")
+                .author("Robert C. Martin")
+                .isbn("9780132350884")
+                .price(45)
+                .publishDate(LocalDate.of(2008, 8, 1))
+                .build();
 
-        bookRepository.delete(existBook);
+        BookDetail bookDetail = BookDetail.builder()
+                .description("A handbook of agile software craftsmanship")
+                .language("English")
+                .pageCount(464)
+                .publisher("Prentice Hall")
+                .coverImageUrl("https://example.com/cleancode.jpg")
+                .edition("1st")
+                .book(book)
+                .build();
 
-        Optional<Book> optionalBook = bookRepository.findByIsbn("9788956746432");
-        assertThat(optionalBook).isEmpty();
+        book.setBookDetail(bookDetail);
+        Book savedBook = bookRepository.save(book);
 
+        // When
+        Optional<BookDetail> foundBookDetail = bookDetailRepository.findByBookId(savedBook.getId());
+
+        // Then
+        assertThat(foundBookDetail).isPresent();
+        assertThat(foundBookDetail.get().getDescription()).contains("agile software craftsmanship");
     }
-
-
 }

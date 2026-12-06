@@ -1,9 +1,11 @@
 package com.inspirecamp7.myspringboot4lab.controller.dto;
 
 import com.inspirecamp7.myspringboot4lab.entity.Book;
+import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
-import jakarta.validation.constraints.NotNull;
-import jakarta.validation.constraints.Size;
+import jakarta.validation.constraints.Past;
+import jakarta.validation.constraints.Pattern;
+import jakarta.validation.constraints.PositiveOrZero;
 import lombok.AllArgsConstructor;
 import lombok.Builder;
 import lombok.Data;
@@ -12,82 +14,95 @@ import lombok.NoArgsConstructor;
 import java.time.LocalDate;
 
 public class BookDTO {
-    //도서 생성 시 사용되는 DTO
+
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
-    public static class BookCreateRequest {
-
-        @NotBlank(message = "도서명 입력이 필요합니다")
-        @Size(max = 100, message = "도서명은 100자를 넘을 수 없습니다.")
+    public static class Request {
+        @NotBlank(message = "Book title is required")
         private String title;
 
-        @NotBlank(message = "저자명 입력이 필요합니다")
-        @Size(max = 30, message = "저자명은 30자를 넘을 수 없습니다.")
+        @NotBlank(message = "Author name is required")
         private String author;
 
-        @NotBlank(message = "ISBN 입력이 필요합니다")
-        @Size(max = 13, message = "ISBN은 13자를 넘을 수 없습니다.")
+        @NotBlank(message = "ISBN is required")
+        @Pattern(regexp = "^(?=(?:\\D*\\d){10}(?:(?:\\D*\\d){3})?$)[\\d-]+$",
+                message = "ISBN must be valid (10 or 13 digits, with or without hyphens)")
         private String isbn;
 
-        @NotNull(message = "가격 등록이 필요합니다.")
+        @PositiveOrZero(message = "Price must be positive or zero")
         private Integer price;
 
-        @NotNull(message = "입고일 입력이 필요합니다.")
+        @Past(message = "Publish date must be in the past")
         private LocalDate publishDate;
 
-        public Book toEntity() {
-            return Book.builder()
-                    .title(title)
-                    .author(author)
-                    .isbn(isbn)
-                    .price(price)
-                    .publishDate(publishDate)
-                    .build();
-        }
+        @Valid
+        private BookDetailDTO detailRequest;
     }
-    //도서 정보 업데이트 시 사용되는 DTO
+
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
-    public static class BookUpdateRequest {
-
-        private Integer price;
-
-        @Size(max = 100, message = "도서명은 100자를 넘을 수 없습니다.")
-        private String title;
-
-        @Size(max = 30, message = "저자명은 30자를 넘을 수 없습니다.")
-        private String author;
-
-        private LocalDate publishDate;
-
+    public static class BookDetailDTO {
+        private String description;
+        private String language;
+        private Integer pageCount;
+        private String publisher;
+        private String coverImageUrl;
+        private String edition;
     }
-    //클라이언트에게 반환되는 도서 정보 DTO
+
     @Data
     @NoArgsConstructor
     @AllArgsConstructor
     @Builder
-    public static class BookResponse {
+    public static class Response {
         private Long id;
         private String title;
         private String author;
         private String isbn;
         private Integer price;
         private LocalDate publishDate;
+        private BookDetailResponse detail;
 
-        public static BookResponse fromEntity(Book book) {
-            return BookResponse.builder()
+        public static Response fromEntity(Book book) {
+            BookDetailResponse detailResponse = book.getBookDetail() != null
+                    ? BookDetailResponse.builder()
+                    .id(book.getBookDetail().getId())
+                    .description(book.getBookDetail().getDescription())
+                    .language(book.getBookDetail().getLanguage())
+                    .pageCount(book.getBookDetail().getPageCount())
+                    .publisher(book.getBookDetail().getPublisher())
+                    .coverImageUrl(book.getBookDetail().getCoverImageUrl())
+                    .edition(book.getBookDetail().getEdition())
+                    .build()
+                    : null;
+
+            return Response.builder()
                     .id(book.getId())
                     .title(book.getTitle())
                     .author(book.getAuthor())
                     .isbn(book.getIsbn())
                     .price(book.getPrice())
                     .publishDate(book.getPublishDate())
+                    .detail(detailResponse)
                     .build();
         }
     }
 
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class BookDetailResponse {
+        private Long id;
+        private String description;
+        private String language;
+        private Integer pageCount;
+        private String publisher;
+        private String coverImageUrl;
+        private String edition;
+    }
 }
