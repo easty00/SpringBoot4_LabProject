@@ -8,14 +8,14 @@
 | `src/main/java/.../myspringboot4lab/properties` | MyPropProperties - 설정값을 한 번에 묶어 받는 클래스 |
 | `src/main/java/.../myspringboot4lab/runner` | MyPropRunner - 앱이 켜진 직후 설정값을 로그로 찍는 러너 |
 | `src/main/java/.../myspringboot4lab/config` | MyEnvironment, ProdConfig, TestConfig - 빌더와 프로파일 |
-| `src/main/java/.../myspringboot4lab/entity` | Book - books 테이블과 짝인 엔티티 (실습2-1) |
-| `src/main/java/.../myspringboot4lab/repository` | BookRepository - 도서 저장, 조회 (실습2-1) |
-| `src/main/java/.../myspringboot4lab/controller` | BookRestController - 도서 API 6개 (실습2-2, `lab_2-2` 브랜치) / BookController - Service만 부르는 컨트롤러 (실습2-3) |
-| `src/main/java/.../myspringboot4lab/controller/dto` | BookDTO - 신청서(Create, Update)와 영수증(Response) 상자 (실습2-3) |
-| `src/main/java/.../myspringboot4lab/service` | BookService - 중복 검사, 변환, 트랜잭션 (실습2-3) |
+| `src/main/java/.../myspringboot4lab/entity` | Book - books 테이블과 짝인 엔티티 (실습2-1) / BookDetail - 책 상세 정보, Book과 1:1 (실습2-4) |
+| `src/main/java/.../myspringboot4lab/repository` | BookRepository - 도서 저장, 조회 (실습2-1, 2-4에서 검색 · 페치 조인 추가) / BookDetailRepository - 상세 조회 (실습2-4) |
+| `src/main/java/.../myspringboot4lab/controller` | BookRestController - 도서 API 6개 (실습2-2, `lab_2-2` 브랜치) / BookController - Service만 부르는 컨트롤러 (실습2-3, 2-4에서 검색 · PATCH 추가) |
+| `src/main/java/.../myspringboot4lab/controller/dto` | BookDTO - 신청서와 영수증 상자 (실습2-3, 2-4에서 상세 상자 · PATCH 상자로 바뀜) |
+| `src/main/java/.../myspringboot4lab/service` | BookService - 중복 검사, 변환, 트랜잭션 (실습2-3, 2-4에서 상세 연결 · PATCH 추가) |
 | `src/main/java/.../myspringboot4lab/exception` | BusinessException, ErrorCode - 우리 예외와 오류 목록 (실습2-2) |
 | `src/main/java/.../myspringboot4lab/exception/advice` | ErrorObject, DefaultExceptionAdvice - 예외를 JSON 응답으로 (실습2-2) |
-| `src/test/java/.../myspringboot4lab/repository` | BookRepositoryTest - 등록, 조회, 수정, 삭제 테스트 (실습2-1) |
+| `src/test/java/.../myspringboot4lab/repository` | BookRepositoryTest - 등록, 조회, 수정, 삭제 테스트 (실습2-1, `lab_2-1` 브랜치) / 1:1 저장 · 페치 조인 · 검색 테스트 (실습2-4, 과제 gist) |
 | `src/main/resources/application.properties` | 공통 설정 (myprop 값, 켤 프로파일) |
 | `src/main/resources/application-prod.properties` | prod 프로파일용 설정 (로그 레벨 INFO, 실습2-1부터 MariaDB lab_db 연결) |
 | `src/main/resources/application-test.properties` | test 프로파일용 설정 (로그 레벨 DEBUG) |
@@ -25,6 +25,7 @@
 | `images/lab2-1` | 실습2-1 캡처 |
 | `images/lab2-2` | 실습2-2 캡처 |
 | `images/lab2-3` | 실습2-3 캡처 |
+| `images/lab2-4` | 실습2-4 캡처 |
 
 ## 실습 진행 현황
 
@@ -34,6 +35,7 @@
 | 실습2-1 | Book 엔티티, BookRepository, 테스트 5개 (MariaDB lab_db, `lab_2-1` 브랜치) | 완료 |
 | 실습2-2 | BookRestController, 예외 처리, Postman으로 API 6개 확인 (`lab_2-2` 브랜치) | 완료 |
 | 실습2-3 | Service, DTO, @Valid, ErrorCode, Stream으로 나눠 만든 API 7개 (`lab_2-3` 브랜치) | 완료 |
+| 실습2-4 | Book ↔ BookDetail 1:1, 페치 조인, 검색, PATCH(선택)까지 API 10개 (`lab_2-4` 브랜치) | 완료 |
 
 ---
 
@@ -1647,5 +1649,987 @@ DB에는 2-2 마지막에 남은 홍길동 책(isbn …425)이 있는 상태에�
 | 수정 | 다섯 칸 통째, `save()` 필요 | 보낸 칸만, 더티 체킹이라 `save()` 없음 |
 | 삭제 성공 | 200 + 안내 글 | 204, 몸통 없음 |
 | 예외 문장 | 던질 때마다 직접 씀 | ErrorCode 메뉴판에서 이름만 부름 |
+
+</details>
+
+---
+
+### 2026-12-06 ~ 12-08 ::: [Spring Boot 실습2-4] Book과 BookDetail (1:1 연관관계)
+
+<details>
+<summary>실습2-4 펼쳐 보기</summary>
+
+- 브랜치 : `lab_2-4` (`lab_2-3`에서 갈라져 나옴)
+- 파일
+  - 새로 만듦 : `entity/BookDetail.java`, `repository/BookDetailRepository.java`
+  - 고침 : `entity/Book.java` (`bookDetail` 칸), `repository/BookRepository.java` (검색 메서드, 페치 조인), `service/BookService.java`, `controller/BookController.java`
+  - 통째로 바꿈 : `controller/dto/BookDTO.java` (과제 gist 복사 + PATCH용 상자 두 개 추가), `src/test/.../repository/BookRepositoryTest.java` (과제 gist 복사. 2-1 버전은 `lab_2-1` 브랜치에 그대로 있음)
+- 소요시간 : 약 __시간
+- 참고한 예제 (수업 레포 SpringBoot4_Project의 `student_department_2-3` 브랜치)
+  - `entity/Student.java`, `entity/StudentDetail.java` : 1:1, 주인, `mappedBy`
+  - `repository/StudentRepository.java`, `repository/StudentDetailRepository.java` : 페치 조인 `@Query`
+  - `controller/dto/StudentDTO.java` : 상자 안에 상자 (중첩 DTO)
+  - `service/StudentService.java` : 양쪽 연결, 수정할 때 상세 새로 만들기
+  - `controller/StudentController.java`
+  - TIL 2026-11-30 (`@DataJpaTest`), 12-03 (`@OneToOne`, 주인, cascade, 양방향), 12-04 (JOIN FETCH, N+1, 중첩 DTO, 순환 참조, NPE)
+
+#### 핵심 하나 : 책 한 권에 상세 정보 카드 한 장을 붙였다
+
+지금까지 Book 하나에 다 넣던 걸 둘로 나눴다. 자주 보는 기본 정보(제목, 저자, isbn, 가격, 출간일)는 Book에, 가끔 보는 상세 정보(설명, 언어, 쪽수, 출판사, 표지, 판)는 BookDetail에 둔다. 책 한 권에 상세 카드는 딱 한 장이라 1:1이다.
+
+```
+books                              book_details
++----+----------------+            +----------------+--------------+---------+
+| id | title          |            | book_detail_id | description  | book_id |
++----+----------------+            +----------------+--------------+---------+
+| 17 | Clean Code     | ◀────────  | 9              | A handbook…  | 17      |
+| 18 | Effective Java | ◀────────  | 10             | The defini…  | 18      |
++----+----------------+            +----------------+--------------+---------+
+```
+
+- 두 표를 잇는 끈(외래키 `book_id`)은 상세 쪽 표에 있다. 끈을 가진 쪽을 **주인**이라고 한다. 그래서 BookDetail이 주인이다.
+- Book 쪽 표에는 끈이 없다. 자바 코드에서만 `bookDetail` 칸으로 "내 상세는 저쪽 `book` 칸을 보면 된다"고 가리킨다.
+
+#### 만든 API
+
+| 하는 일 | 메서드 · 주소 | 성공 | 실패 |
+|---|---|---|---|
+| 등록 (상세도 같이) | POST `/api/books` | 201 | 400 (입력 검사), 409 (isbn 중복) |
+| 목록 | GET `/api/books` | 200 | - |
+| 번호로 하나 | GET `/api/books/{id}` | 200 | 404 |
+| isbn으로 하나 | GET `/api/books/isbn/{isbn}` | 200 | 404 |
+| 저자 검색 (일부만, 대소문자 무시) | GET `/api/books/search/author?author=…` | 200 | 없으면 `[]` |
+| 제목 검색 (일부만, 대소문자 무시) | GET `/api/books/search/title?title=…` | 200 | 없으면 `[]` |
+| 전체 수정 | PUT `/api/books/{id}` | 200 | 400, 404, 409 |
+| 부분 수정 (선택 과제) | PATCH `/api/books/{id}` | 200 | 404, 409 |
+| 상세만 부분 수정 (선택 과제) | PATCH `/api/books/{id}/detail` | 200 | 404 |
+| 삭제 (상세도 같이) | DELETE `/api/books/{id}` | 204 | 404 |
+
+---
+
+#### 1. 엔티티 : Book과 BookDetail
+
+```java
+@Entity
+@Table(name = "books")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@DynamicUpdate
+@Getter @Setter
+public class Book {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    private Long id;
+
+    @Column(nullable = false)
+    private String title;
+
+    @Column(nullable = false)
+    private String author;
+
+    @Column(nullable = false, unique = true)
+    private String isbn;
+
+    @Column(nullable = false)
+    private LocalDate publishDate;
+
+    @Column(nullable = false)
+    private Integer price;
+
+    @OneToOne(fetch = FetchType.LAZY,
+            mappedBy = "book",
+            cascade = CascadeType.ALL)
+    private BookDetail bookDetail;
+}
+```
+
+```java
+@Entity
+@Table(name = "book_details")
+@NoArgsConstructor
+@AllArgsConstructor
+@Builder
+@Getter
+@Setter
+// 외래키 가진쪽. 주인
+public class BookDetail {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "book_detail_id")
+    private Long id;
+
+    @Column
+    private String description;
+
+    @Column
+    private String language;
+
+    @Column
+    private Integer pageCount;
+
+    @Column
+    private String publisher;
+
+    @Column
+    private String coverImageUrl;
+
+    @Column
+    private String edition;
+
+    @OneToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "book_id", unique = true)
+    private Book book;
+}
+```
+
+#### 원리 : 주인 쪽 (BookDetail)
+
+- `@OneToOne` → 이 칸은 상대 엔티티 하나와 1:1로 이어진다는 표시.
+- `@JoinColumn(name = "book_id", unique = true)` → book_details 표에 `book_id` 칸(끈)을 만든다. `unique = true`라서 같은 책 번호가 두 번 못 들어간다. 그래서 "책 한 권에 상세 한 장"이 DB에서도 지켜진다.
+- `fetch = FetchType.LAZY` → 상세를 꺼낼 때 책은 바로 안 가져오고, 진짜 필요할 때 가져온다.
+
+#### 원리 : 주인 아닌 쪽 (Book)
+
+- `mappedBy = "book"` → "끈은 BookDetail의 `book` 칸에 있다"는 뜻. 그래서 books 표에는 칸이 안 생긴다. 따옴표 안 글자는 BookDetail 클래스의 칸 이름과 똑같아야 한다.
+- `cascade = CascadeType.ALL` → 책을 저장하거나 지우면 붙어 있는 상세도 같이 저장하고 지운다. 책과 상세는 같이 태어나고 같이 사라진다.
+- `fetch = FetchType.LAZY`를 붙였지만 이쪽에서는 잘 안 먹는다. 끈이 상대 표에 있어서, Book만 봐서는 상세가 있는지 없는지 모른다. 그래서 결국 확인하러 SELECT를 한 번 더 한다. 책이 10권이면 상세 확인 SELECT가 10번 더 나간다(N+1). 이걸 막는 게 2번의 페치 조인 메서드다(TIL 12/04).
+- 과제 다이어그램 메모에는 `@Data`라고 돼 있지만 `@Getter @Setter`를 그대로 뒀다. 양쪽이 서로를 칸으로 가진 상태에서 `@Data`의 `toString()`을 부르면, Book이 BookDetail을 찍고 BookDetail이 다시 Book을 찍고… 끝없이 서로 불러서 `StackOverflowError`가 난다.
+
+![book_details 표 생성](./images/lab2-4/01-entity-create-table-book-details.png)
+
+- 사진 설명 : 앱을 켜니 `ddl-auto=update`가 book_details 표를 만들었다. 콘솔에 세 줄이 보인다.
+  - `create table book_details (book_detail_id … , book_id …)` → 표 만들기
+  - `add constraint UK… unique (book_id)` → `unique = true`
+  - `add constraint FK… foreign key (book_id) references books (id)` → 끈이 books의 id를 가리킨다
+
+#### 헷갈렸던 것
+
+- BookDetail 처음 버전에 `@GeneratedValue`만 쓰고 `strategy = GenerationType.IDENTITY`를 빠뜨렸었다. MariaDB 자동 증가 번호를 쓰려면 IDENTITY를 적어야 한다.
+- 칸 이름을 수업 그대로 `student_detail_id`, `student_id`로 썼었다. 책이니까 `book_detail_id`, `book_id`다.
+- 주인 쪽 `@OneToOne`에 `fetch = FetchType.LAZY`를 빠뜨렸었다. `@OneToOne`은 기본이 즉시 가져오기(EAGER)라서 적어 줘야 한다.
+
+---
+
+#### 2. Repository
+
+```java
+@Repository
+public interface BookRepository extends JpaRepository<Book, Long> {
+
+    Optional<Book> findByIsbn(String isbn);
+    boolean existsByIsbn(String isbn);
+    List<Book> findByAuthorContainingIgnoreCase(String author);
+    List<Book> findByTitleContainingIgnoreCase(String title);
+
+    @Query("SELECT b FROM Book b LEFT JOIN FETCH b.bookDetail WHERE b.isbn = :isbn")
+    Optional<Book> findByIsbnWithBookDetail(@Param("isbn") String isbn);
+
+    @Query("SELECT b FROM Book b LEFT JOIN FETCH b.bookDetail WHERE b.id = :id")
+    Optional<Book> findByIdWithBookDetail(@Param("id") Long id);
+}
+```
+
+```java
+@Repository
+public interface BookDetailRepository extends JpaRepository<BookDetail, Long> {
+
+    //특정 책의 상세 정보를 조회
+    Optional<BookDetail> findByBookId(Long bookId);
+
+    //상세 정보와 함께 책 정보를 로드
+    @Query("SELECT bd FROM BookDetail bd JOIN FETCH bd.book WHERE bd.id = :id")
+    Optional<BookDetail> findByIdWithBook(@Param("id") Long id);
+
+    // 특정 출판사의 책 상세 정보를 조회
+    List<BookDetail> findByPublisher(String publisher);
+}
+```
+
+#### 원리 : 이름으로 만드는 검색
+
+- `findByAuthorContainingIgnoreCase` → `Containing`은 "이 글자가 들어 있으면", `IgnoreCase`는 "대문자 소문자 상관없이". 그래서 `robert`나 `Robert`만 넣어도 `Robert C. Martin`이 나온다. 2-3의 `findByAuthor`는 글자가 똑같아야만 찾았다. 다이어그램에 이 이름으로 바뀌어 있어서 `findByAuthor`는 지웠다.
+- `findByBookId` → BookDetail에는 `bookId` 칸이 없다. 스프링이 이름을 `book` + `Id`로 끊어 읽고, `book` 칸 안의 `id`를 따라간다. 그래서 "책 번호로 상세 찾기"가 된다.
+
+#### 원리 : 페치 조인 (`@Query`)
+
+- 이름 규칙으로 못 만드는 쿼리는 `@Query`에 직접 적는다. 안에 쓰는 건 SQL이 아니라 JPQL이라, 표 이름(`books`) 대신 엔티티 이름(`Book`)과 칸 이름(`b.bookDetail`)을 쓴다.
+- `JOIN FETCH b.bookDetail` → 책을 가져올 때 상세까지 한 번에 붙여 가져온다. 1번에서 말한 "확인용 SELECT 한 번 더"가 없어진다.
+- `LEFT` → 상세가 없는 책도 결과에 나온다. `LEFT` 없이 쓰면 상세 없는 책은 아예 안 나온다.
+- BookDetail 쪽 `findByIdWithBook`은 `LEFT`가 없다. 상세는 언제나 책에 붙어 있어서 짝이 없는 경우가 없다.
+- `:isbn`은 빈칸이고, `@Param("isbn")`이 매개변수 값을 그 빈칸에 넣는다. 이름이 같아야 짝이 맞는다.
+
+---
+
+#### 3. BookRepositoryTest (gist 복사)
+
+과제 문서 "3. 레포지토리 테스트"에 "구현하지 않고 위의 링크에서 복사해서 실행만 해보시면 됩니다"라고 돼 있다. 그래서 테스트는 gist 코드를 붙여 넣었고, 고친 곳은 세 군데다. 맨 위 `package` 줄, `@AutoConfigureTestDatabase` 한 줄, `findBooksByAuthor`의 테스트 데이터다.
+
+```java
+package com.inspirecamp7.myspringboot4lab.repository;
+
+import org.springframework.boot.data.jpa.test.autoconfigure.DataJpaTest;
+import org.springframework.boot.jdbc.test.autoconfigure.AutoConfigureTestDatabase;
+// (나머지 import 생략)
+
+@DataJpaTest
+@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)
+public class BookRepositoryTest {
+
+    @Autowired
+    private BookRepository bookRepository;
+
+    @Autowired
+    private BookDetailRepository bookDetailRepository;
+
+    @Test
+    public void createBookWithBookDetail() {
+        // Given
+        Book book = Book.builder()
+                .title("Clean Code")
+                .author("Robert C. Martin")
+                .isbn("9780132350884")
+                .price(45)
+                .publishDate(LocalDate.of(2008, 8, 1))
+                .build();
+
+        BookDetail bookDetail = BookDetail.builder()
+                .description("A handbook of agile software craftsmanship")
+                .language("English")
+                .pageCount(464)
+                .publisher("Prentice Hall")
+                .coverImageUrl("https://example.com/cleancode.jpg")
+                .edition("1st")
+                .book(book)
+                .build();
+
+        book.setBookDetail(bookDetail);
+
+        // When
+        Book savedBook = bookRepository.save(book);
+
+        // Then
+        assertThat(savedBook).isNotNull();
+        assertThat(savedBook.getId()).isNotNull();
+        assertThat(savedBook.getTitle()).isEqualTo("Clean Code");
+        assertThat(savedBook.getIsbn()).isEqualTo("9780132350884");
+        assertThat(savedBook.getBookDetail()).isNotNull();
+        assertThat(savedBook.getBookDetail().getPublisher()).isEqualTo("Prentice Hall");
+        assertThat(savedBook.getBookDetail().getPageCount()).isEqualTo(464);
+    }
+
+    // (findBookByIsbn, findByIdWithBookDetail, findBookDetailByBookId 생략)
+
+    @Test
+    public void findBooksByAuthor() {
+        // Given
+        Book book1 = Book.builder()
+                .title("Clean Code")
+                .author("Robert C. Martin")
+                .isbn("9780132350884")
+                .price(30000)                              // 추가
+                .publishDate(LocalDate.of(2008, 8, 1))     // 추가
+                .build();
+        // book2 (Clean Architecture), book3 (Effective Java)도 같은 두 줄 추가
+
+        bookRepository.saveAll(List.of(book1, book2, book3));
+
+        // When
+        List<Book> martinBooks = bookRepository.findByAuthorContainingIgnoreCase("martin");
+
+        // Then
+        assertThat(martinBooks).hasSize(2);
+        assertThat(martinBooks).extracting(Book::getTitle)
+                .containsExactlyInAnyOrder("Clean Code", "Clean Architecture");
+    }
+}
+```
+
+| 테스트 | 확인하는 것 |
+|---|---|
+| `createBookWithBookDetail` | 책 하나만 `save` 했는데 상세까지 같이 저장되는지 (cascade) |
+| `findBookByIsbn` | isbn으로 책 찾기 |
+| `findByIdWithBookDetail` | 페치 조인으로 책과 상세를 한 번에 가져오는지 |
+| `findBooksByAuthor` | 소문자 `martin`으로 `Robert C. Martin` 책 두 권이 나오는지 (ContainingIgnoreCase) |
+| `findBookDetailByBookId` | 책 번호로 상세 찾기 |
+
+#### 원리 : `@DataJpaTest`
+
+- `@SpringBootTest`는 앱 전체를 띄우는데, `@DataJpaTest`는 엔티티와 레포지토리만 띄워서 빠르다.
+- 안에 `@Transactional`이 들어 있어서 테스트 하나가 끝날 때마다 롤백된다. 그래서 테스트를 몇 번을 돌려도 lab_db에 남는 게 없다.
+- 기본으로 DB를 내장 메모리 DB(H2)로 바꿔서 시험한다. MariaDB를 그대로 쓰려면 `@AutoConfigureTestDatabase(replace = AutoConfigureTestDatabase.Replace.NONE)`를 같이 붙인다(TIL 11/30 208번 줄, 강사님 설명).
+- 테스트 안에서 상세를 `.book(book)`으로 이어 주고, 다시 `book.setBookDetail(bookDetail)`로 책 쪽에도 이어 준다. 이 모양은 5번 Service의 등록과 똑같다.
+
+#### 헷갈렸던 것 : 테스트를 돌리기까지
+
+1. **붙여 넣자마자 빨간 줄 25개.**
+   - gist의 `package` 줄을 고치다가 줄째로 지웠었다. 맨 위에 내 패키지 줄을 다시 넣었다.
+   - `@DataJpaTest` import 줄이 없었다. Spring Boot 4에서는 위치가 `org.springframework.boot.data.jpa.test.autoconfigure`로 바뀌었다. 3 버전 주소로는 못 찾는다.
+   - `@Test`, `Assertions`까지 빨갰다. 테스트 전용 라이브러리를 IntelliJ가 못 읽은 상태였다. 오른쪽 Maven 창에서 "모든 Maven 프로젝트 다시 로드"를 누르니 풀렸다.
+2. **테스트는 main 코드가 다 컴파일돼야 시작한다.** DTO를 gist로 바꾸니 Service와 Controller에 옛 이름(`BookCreateRequest`, `BookResponse`)이 남아 빨간 줄이 났다. 그래서 DTO, Service, Controller를 다 고친 뒤에 테스트를 돌렸다.
+3. **5개가 전부 실패했다.** 에러 맨 아래 `Caused by:`에 `org.h2…Table "BOOKS" not found (this database is empty)`가 있었다.
+   - `@DataJpaTest`가 DB를 빈 H2로 바꿨다. 그런데 `application-prod.properties`에 `database-platform=…MariaDBDialect`가 박혀 있어서, Hibernate가 H2에게도 MariaDB 말투로 CREATE TABLE을 보냈다. H2가 못 알아들어서 표가 안 만들어졌고, INSERT하다 "표가 없다"가 났다.
+   - 고치는 방법은 두 가지였다. 테스트만 MariaDB로 돌리기(`replace = NONE`), 아니면 `database-platform` 줄을 지워서 Hibernate가 DB를 보고 말투를 알아서 고르게 하기. 강사님이 수업에서 직접 짚은 첫 번째로 했다.
+4. **4개 통과, `findBooksByAuthor`만 실패.** 이 테스트는 책 세 권을 title, author, isbn만 넣고 저장한다. 그런데 내 Book은 2-1 문서대로 price, publishDate가 `nullable = false`라 DB가 저장을 거부했다. 이 테스트가 보려는 건 "저자 이름 일부로 찾기"라서, 세 권에 가격과 출간일만 채워 넣었다.
+   - 엔티티에서 `nullable = false`를 빼는 건 소용없다. `ddl-auto=update`는 없는 표와 칸을 추가만 하고, 이미 만든 NOT NULL은 풀지 않는다.
+
+![테스트 전부 실패](./images/lab2-4/02-test-all-fail-h2.png)
+
+- 사진 설명 : H2로 돌았을 때. 다섯 개가 다 빨갛고, 첫 테스트만 391ms, 나머지는 10ms대다. 같은 이유로 줄줄이 떨어졌다는 뜻이다.
+
+![replace NONE과 lab_db 표](./images/lab2-4/03-test-autoconfigure-mariadb-tables.png)
+
+- 사진 설명 : `@AutoConfigureTestDatabase(replace = NONE)`를 붙였다. 아래 터미널은 lab_db에 `books`, `book_details` 두 표가 다 있는지 확인한 것.
+
+![4개 통과 1개 실패](./images/lab2-4/04-test-result-4pass-1fail.png)
+
+![5개 통과](./images/lab2-4/05-test-result-5pass.png)
+
+- 사진 설명 : MariaDB로 바꾸니 4개 통과, `findBooksByAuthor`만 실패. 테스트 데이터에 가격과 출간일을 채우니 5개 다 통과했다.
+
+---
+
+#### 4. BookDTO
+
+```java
+public class BookDTO {
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class Request {
+        @NotBlank(message = "Book title is required")
+        private String title;
+
+        @NotBlank(message = "Author name is required")
+        private String author;
+
+        @NotBlank(message = "ISBN is required")
+        @Pattern(regexp = "^(?=(?:\\D*\\d){10}(?:(?:\\D*\\d){3})?$)[\\d-]+$",
+                message = "ISBN must be valid (10 or 13 digits, with or without hyphens)")
+        private String isbn;
+
+        @PositiveOrZero(message = "Price must be positive or zero")
+        private Integer price;
+
+        @Past(message = "Publish date must be in the past")
+        private LocalDate publishDate;
+
+        @Valid
+        private BookDetailDTO detailRequest;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class BookDetailDTO {
+        private String description;
+        private String language;
+        private Integer pageCount;
+        private String publisher;
+        private String coverImageUrl;
+        private String edition;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class Response {
+        private Long id;
+        private String title;
+        private String author;
+        private String isbn;
+        private Integer price;
+        private LocalDate publishDate;
+        private BookDetailResponse detail;
+
+        public static Response fromEntity(Book book) {
+            BookDetailResponse detailResponse = book.getBookDetail() != null
+                    ? BookDetailResponse.builder()
+                    .id(book.getBookDetail().getId())
+                    .description(book.getBookDetail().getDescription())
+                    .language(book.getBookDetail().getLanguage())
+                    .pageCount(book.getBookDetail().getPageCount())
+                    .publisher(book.getBookDetail().getPublisher())
+                    .coverImageUrl(book.getBookDetail().getCoverImageUrl())
+                    .edition(book.getBookDetail().getEdition())
+                    .build()
+                    : null;
+
+            return Response.builder()
+                    .id(book.getId())
+                    .title(book.getTitle())
+                    .author(book.getAuthor())
+                    .isbn(book.getIsbn())
+                    .price(book.getPrice())
+                    .publishDate(book.getPublishDate())
+                    .detail(detailResponse)
+                    .build();
+        }
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class BookDetailResponse {
+        private Long id;
+        private String description;
+        private String language;
+        private Integer pageCount;
+        private String publisher;
+        private String coverImageUrl;
+        private String edition;
+    }
+
+    // 여기부터 선택 과제 (PATCH)
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class PatchRequest {
+        private String title;
+        private String author;
+
+        @Pattern(regexp = "^(?=(?:\\D*\\d){10}(?:(?:\\D*\\d){3})?$)[\\d-]+$",
+                message = "ISBN must be valid (10 or 13 digits, with or without hyphens)")
+        private String isbn;
+
+        @PositiveOrZero(message = "Price must be positive or zero")
+        private Integer price;
+
+        @Past(message = "Publish date must be in the past")
+        private LocalDate publishDate;
+
+        @Valid
+        private BookDetailPatchRequest detailRequest;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class BookDetailPatchRequest {
+        private String description;
+        private String language;
+        private Integer pageCount;
+        private String publisher;
+        private String coverImageUrl;
+        private String edition;
+    }
+}
+```
+
+| 상자 | 언제 | 특징 |
+|---|---|---|
+| Request | 등록, 전체 수정(PUT) 신청서 | title, author, isbn 필수. 안에 상세 상자 `detailRequest` |
+| BookDetailDTO | Request 안의 상세 상자 | 상세 여섯 칸. id, book 없음 |
+| Response | 영수증 | 기본 칸 + `detail` (상세 없으면 `null`) |
+| BookDetailResponse | 영수증 안의 상세 | id 있음, book 없음 |
+| PatchRequest | 부분 수정(PATCH) 신청서 | `@NotBlank` 없음. 모든 칸 선택 |
+| BookDetailPatchRequest | PatchRequest 안의 상세, `/detail` 신청서 | 상세 여섯 칸, 모두 선택 |
+
+#### 원리 : 상자 안의 상자
+
+- 신청서 안에 상세 신청서가 통째로 들어 있다. Postman에서 보내는 JSON도 `"detailRequest": { … }`처럼 괄호 안에 괄호가 들어간다.
+- 칸 이름 `detailRequest`가 곧 JSON 키 이름이다. 키 이름이 다르면 스프링이 짝을 못 찾아서 상세가 조용히 버려진다(TIL 12/04).
+- `@Valid` → 바깥 상자만 검사하지 말고 안쪽 상자도 열어서 검사하라는 표시. 지금 상세 상자에는 검사 도장이 없어서 실제로 걸리는 건 없다.
+
+#### 원리 : 새 검사 도장
+
+| 어노테이션 | 막는 것 | 예 |
+|---|---|---|
+| `@Pattern(regexp = …)` | 정해진 모양이 아닌 글자 | 숫자와 `-`만, 숫자 개수 10개 또는 13개. `9780132350884` 통과, `12345` 400 |
+| `@PositiveOrZero` | 음수 | `-100`이면 400 |
+| `@Past` | 오늘 이후 날짜 | 내년 날짜면 400 |
+
+- 셋 다 값이 아예 없으면(`null`) 통과다. 2-3의 `@Size`와 같다. 그래서 이 도장들은 PatchRequest에 그대로 붙여도 된다. 안 보낸 칸은 통과하고, 보낸 값만 검사한다.
+- 반대로 Request에서 price, publishDate를 빼고 보내면 도장은 통과하는데 DB의 NOT NULL에 막혀 500이 난다. 이 두 칸에는 `@NotNull`이 없어서다.
+
+#### 원리 : fromEntity의 `? :`
+
+- `조건 ? A : B`는 삼항 연산자다. 조건이 참이면 A, 거짓이면 B가 된다.
+- 책에 상세가 있으면(`getBookDetail() != null`) 상세 영수증을 만들고, 없으면 `null`을 넣는다.
+- 이렇게 나누는 이유가 있다. 상세 없는 책에서 `getBookDetail().getId()`를 부르면 `null`에게 일을 시키는 거라 `NullPointerException`이 나고 500이 된다.
+
+#### 원리 : 영수증 상세에 book 칸이 없는 이유
+
+상세 영수증에 book 칸이 있으면 Book → BookDetail → Book → BookDetail…로 JSON이 끝없이 이어진다(순환 참조). 엔티티를 그대로 내보내지 않고 DTO에 필요한 칸만 옮겨 담는 이유 중 하나가 이거다.
+
+#### 원리 : toEntity가 없다
+
+2-3에서는 신청서 안에 `toEntity()`가 있었다. 이번 Request에는 없다. Book과 BookDetail 두 개를 만들고 서로 이어 줘야 해서, 그 일은 Service가 맡는다. 수업 StudentDTO도 같다.
+
+#### 헷갈렸던 것
+
+- PatchRequest의 `detailRequest` 타입을 처음에 `BookDetailDTO`로 뒀었다. 칸이 같아서 돌아가긴 하지만, 부분 수정용으로 따로 만든 `BookDetailPatchRequest`를 써야 맞다.
+
+---
+
+#### 5. BookService
+
+```java
+@Service
+@Transactional(readOnly = true)
+@RequiredArgsConstructor
+public class BookService {
+
+    private final BookRepository bookRepository;
+
+    private final BookDetailRepository bookDetailRepository;
+
+    public List<BookDTO.Response> getAllBooks() {
+        return bookRepository.findAll()
+                .stream()
+                .map(BookDTO.Response::fromEntity)
+                .toList();
+    }
+
+    public BookDTO.Response getBookById(Long id) {
+        Book book = bookRepository.findByIdWithBookDetail(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Book", "id", id));
+        return BookDTO.Response.fromEntity(book);
+    }
+
+    public BookDTO.Response getBookByIsbn(String isbn) {
+        Book book = bookRepository.findByIsbnWithBookDetail(isbn)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Book", "isbn", isbn));
+        return BookDTO.Response.fromEntity(book);
+    }
+
+    public List<BookDTO.Response> getBooksByAuthor(String author) {
+        return bookRepository.findByAuthorContainingIgnoreCase(author)
+                .stream()
+                .map(BookDTO.Response::fromEntity)
+                .toList();
+    }
+
+    public List<BookDTO.Response> getBooksByTitle(String title) {
+        return bookRepository.findByTitleContainingIgnoreCase(title)
+                .stream()
+                .map(BookDTO.Response::fromEntity)
+                .toList();
+    }
+
+    @Transactional
+    public BookDTO.Response createBook(BookDTO.Request request) {
+        //ISBN이 중복되는지 체크. 중복이면 익셉션이 발생하게 한다.
+        if(bookRepository.existsByIsbn(request.getIsbn())) {
+            throw new BusinessException(ErrorCode.ISBN_DUPLICATE,request.getIsbn());
+        }
+
+        Book book = Book.builder()
+                .title(request.getTitle())
+                .author(request.getAuthor())
+                .isbn(request.getIsbn())
+                .price(request.getPrice())
+                .publishDate(request.getPublishDate())
+                .build();
+
+        if (request.getDetailRequest() != null) {
+            BookDetail bookDetail = BookDetail.builder()
+                    .description(request.getDetailRequest().getDescription())
+                    .language(request.getDetailRequest().getLanguage())
+                    .pageCount(request.getDetailRequest().getPageCount())
+                    .publisher(request.getDetailRequest().getPublisher())
+                    .coverImageUrl(request.getDetailRequest().getCoverImageUrl())
+                    .edition(request.getDetailRequest().getEdition())
+                    .book(book)
+                    .build();
+            book.setBookDetail(bookDetail);
+        }
+        Book savedBook = bookRepository.save(book);
+        return BookDTO.Response.fromEntity(savedBook);
+    }
+
+    @Transactional
+    public BookDTO.Response updateBook(Long id, BookDTO.Request request) {
+
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Book", "id", id));
+        // 저장된 정보가 일치하지 않는 경우
+        if (!book.getIsbn().equals(request.getIsbn()) &&
+                bookRepository.existsByIsbn(request.getIsbn())) {
+            throw new BusinessException(ErrorCode.ISBN_DUPLICATE, request.getIsbn());
+        }
+
+        // 기본정보
+        book.setTitle(request.getTitle());
+        book.setAuthor(request.getAuthor());
+        book.setIsbn(request.getIsbn());
+        book.setPrice(request.getPrice());
+        book.setPublishDate(request.getPublishDate());
+
+        // 추가정보
+        if (request.getDetailRequest() != null) {
+            BookDetail bookDetail = book.getBookDetail();
+
+            // 추가정보가 없는 경우 생성
+            if (bookDetail == null) {
+                bookDetail = new BookDetail();
+                bookDetail.setBook(book);
+                book.setBookDetail(bookDetail);
+            }
+
+            // 추가정보 업데이트
+            bookDetail.setDescription(request.getDetailRequest().getDescription());
+            bookDetail.setLanguage(request.getDetailRequest().getLanguage());
+            bookDetail.setPageCount(request.getDetailRequest().getPageCount());
+            bookDetail.setPublisher(request.getDetailRequest().getPublisher());
+            bookDetail.setCoverImageUrl(request.getDetailRequest().getCoverImageUrl());
+            bookDetail.setEdition(request.getDetailRequest().getEdition());
+        }
+
+        Book updatedBook = bookRepository.save(book);
+        return BookDTO.Response.fromEntity(updatedBook);
+    }
+
+    @Transactional
+    public void deleteBook(Long id) {
+        if(!bookRepository.existsById(id)) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                    "Book", "id", id);
+        }
+        bookRepository.deleteById(id);
+    }
+
+    // 여기부터 선택 과제 (PATCH)
+    @Transactional
+    public BookDTO.Response patchBook(Long id, BookDTO.PatchRequest request) {
+
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Book", "id", id));
+
+        // 기본정보
+        if (request.getTitle() != null) {
+            book.setTitle(request.getTitle());
+        }
+        if (request.getAuthor() != null) {
+            book.setAuthor(request.getAuthor());
+        }
+        if (request.getIsbn() != null) {
+            if (!book.getIsbn().equals(request.getIsbn()) &&
+                    bookRepository.existsByIsbn(request.getIsbn())) {
+                throw new BusinessException(ErrorCode.ISBN_DUPLICATE, request.getIsbn());
+            }
+            book.setIsbn(request.getIsbn());
+        }
+        if (request.getPrice() != null) {
+            book.setPrice(request.getPrice());
+        }
+        if (request.getPublishDate() != null) {
+            book.setPublishDate(request.getPublishDate());
+        }
+
+        // 추가정보
+        if (request.getDetailRequest() != null) {
+            BookDetail bookDetail = book.getBookDetail();
+
+            // 추가정보가 없는 경우 생성
+            if (bookDetail == null) {
+                bookDetail = new BookDetail();
+                bookDetail.setBook(book);
+                book.setBookDetail(bookDetail);
+            }
+
+            // 추가정보 업데이트
+            if (request.getDetailRequest().getDescription() != null) {
+                bookDetail.setDescription(request.getDetailRequest().getDescription());
+            }
+            if (request.getDetailRequest().getLanguage() != null) {
+                bookDetail.setLanguage(request.getDetailRequest().getLanguage());
+            }
+            if (request.getDetailRequest().getPageCount() != null) {
+                bookDetail.setPageCount(request.getDetailRequest().getPageCount());
+            }
+            if (request.getDetailRequest().getPublisher() != null) {
+                bookDetail.setPublisher(request.getDetailRequest().getPublisher());
+            }
+            if (request.getDetailRequest().getCoverImageUrl() != null) {
+                bookDetail.setCoverImageUrl(request.getDetailRequest().getCoverImageUrl());
+            }
+            if (request.getDetailRequest().getEdition() != null) {
+                bookDetail.setEdition(request.getDetailRequest().getEdition());
+            }
+        }
+
+        Book patchBook = bookRepository.save(book);
+        return BookDTO.Response.fromEntity(patchBook);
+    }
+
+    @Transactional
+    public BookDTO.Response patchBookDetail(Long id, BookDTO.BookDetailPatchRequest request) {
+
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Book", "id", id));
+
+        BookDetail bookDetail = book.getBookDetail();
+
+        // 추가정보가 없는 경우 생성
+        if (bookDetail == null) {
+            bookDetail = new BookDetail();
+            bookDetail.setBook(book);
+            book.setBookDetail(bookDetail);
+        }
+
+        // 추가정보 업데이트
+        if (request.getDescription() != null) {
+            bookDetail.setDescription(request.getDescription());
+        }
+        if (request.getLanguage() != null) {
+            bookDetail.setLanguage(request.getLanguage());
+        }
+        if (request.getPageCount() != null) {
+            bookDetail.setPageCount(request.getPageCount());
+        }
+        if (request.getPublisher() != null) {
+            bookDetail.setPublisher(request.getPublisher());
+        }
+        if (request.getCoverImageUrl() != null) {
+            bookDetail.setCoverImageUrl(request.getCoverImageUrl());
+        }
+        if (request.getEdition() != null) {
+            bookDetail.setEdition(request.getEdition());
+        }
+
+        Book patchBook = bookRepository.save(book);
+        return BookDTO.Response.fromEntity(patchBook);
+    }
+}
+```
+
+#### 원리 : 조회는 페치 조인
+
+- 번호와 isbn으로 하나 찾을 때는 2번의 `…WithBookDetail` 메서드를 쓴다. 책과 상세가 쿼리 한 번에 온다.
+- 목록(`getAllBooks`)은 `findAll()` 그대로 뒀다. 과제 다이어그램에 "전체 + 상세" 페치 조인 메서드가 없어서다. 대신 책 수만큼 상세 확인 SELECT가 더 나간다(N+1). 수업은 `findAllWithStudentDetail`을 새로 만들어서 이걸 막았다.
+
+#### 원리 : 등록은 양쪽을 다 잇는다
+
+1. `Book.builder()`로 책을 만든다. 신청서에 `toEntity()`가 없어서 Service가 칸마다 직접 넣는다.
+2. 상세 신청서를 보냈으면(`getDetailRequest() != null`) `BookDetail.builder()`로 상세를 만든다. 값은 안쪽 상자에서 꺼내서 `request.getDetailRequest().getXxx()`처럼 두 번 들어간다.
+3. `.book(book)` → 상세(주인) 쪽에 "나는 이 책 거"라고 적는다. 이게 DB의 `book_id` 값이 된다.
+4. `book.setBookDetail(bookDetail)` → 책 쪽에도 "내 상세는 이거"라고 적는다. cascade는 책의 `bookDetail` 칸을 따라가서 같이 저장하는 거라, 이 줄이 빠지면 상세가 아예 저장되지 않는다.
+5. `bookRepository.save(book)` → 책 하나만 저장해도 cascade 덕분에 상세까지 INSERT된다.
+
+#### 원리 : 전체 수정(PUT)과 부분 수정(PATCH)
+
+| | PUT | PATCH |
+|---|---|---|
+| 받는 상자 | Request (title, author, isbn 필수) | PatchRequest (모두 선택) |
+| 기본 칸 | if 없이 다 덮어쓴다 | `if (… != null)`로 보낸 칸만 바꾼다 |
+| isbn 검사 | 늘 한다 | isbn을 보냈을 때만 한다 |
+| 상세 칸 | 여섯 칸 다 덮어쓴다 | 보낸 칸만 바꾼다 |
+
+- 과제 문서의 "null 체크를 통해 제공된 필드만 업데이트"는 이 뜻이다. `{"title": "새로운 제목"}`만 보내면 PatchRequest의 나머지 칸은 다 `null`이다. 칸마다 "보냈나?"(`null`이 아닌가?)를 묻고 보낸 칸만 setter로 바꾼다. if 없이 바로 넣으면 안 보낸 칸이 `null`로 덮여서 원래 값이 지워지고, `nullable = false` 칸이면 500이 난다.
+- ISBN 검사(과제 문서 "4. ISBN 체크 로직")는 `!원래isbn.equals(새isbn) && existsByIsbn(새isbn)`이다. 앞 조건이 "바꾸려는 거냐"라서, isbn을 그대로 보내면 검사를 건너뛴다(시나리오 1). 다른 책이 쓰는 isbn으로 바꾸면 409(시나리오 2), 새 isbn이면 통과(시나리오 3).
+- 원래 상세가 없던 책이면 빈 상세를 `new BookDetail()`로 만들고 등록 때처럼 양쪽을 다 잇는다.
+- 상세만 수정하는 `patchBookDetail`은 신청서 자체가 상세 상자라서 `request.getXxx()`로 바로 꺼낸다.
+- 마지막 `save(book)`은 안 불러도 된다. `@Transactional` 안이라 변경 감지(더티 체킹)로 저장된다. 수업 코드를 따라 남겨 뒀다.
+
+#### 원리 : 삭제는 그대로
+
+`deleteBook`은 2-3과 똑같다. 책의 `bookDetail` 칸에 `cascade = ALL`이 있어서, 책을 지우면 끈을 가진 상세가 먼저 DELETE되고 그다음 책이 DELETE된다.
+
+#### 헷갈렸던 것
+
+- 과제 문서 12쪽 PATCH 설명에는 "Service"라는 말이 없다. 그래도 문서의 예시 코드가 `book.setTitle(…)`, `bookRepository.existsByIsbn(…)`처럼 엔티티와 레포지토리를 직접 쓴다. 내 구조에서 `bookRepository`를 가진 건 Service뿐이라 Service에 넣었다. 2-3 문서의 "비즈니스 로직이 서비스 계층에 캡슐화"와도 맞다.
+- 문서 순서(1. PATCH 메서드, 2. DTO, 3. 로직)는 "무엇이 추가되나" 목록이지 작업 순서가 아니었다. Controller는 DTO와 Service 메서드를 불러야 해서 DTO → Service → Controller 순으로 만들었다.
+- PATCH 상세 여섯 줄을 `if (request.getDetailRequest() != null)` 하나로 통째로 감쌌었다. 바로 위에서 이미 확인한 조건이라 아무 역할을 안 했다. `language`만 보내면 나머지 다섯 칸이 `null`로 지워진다. 한 줄씩 따로 감쌌다.
+- ISBN 검사를 isbn null 체크 밖에 뒀었다. isbn을 안 보내도 매번 중복 조회가 나간다. `if (request.getIsbn() != null)` 안으로 옮겼다.
+- `patchBookDetail`을 복사해서 고치다가 엉뚱한 `}`를 지웠었다. 상세 여섯 칸 if가 전부 "상세가 없을 때만" 블록 안에 들어갔다. 괄호 개수는 맞아서 빨간 줄이 안 났고, 상세가 이미 있는 책은 아무것도 안 바뀌었다.
+- `bookDetailRepository` 칸은 다이어그램대로 넣었지만 지금 Service에서 쓰는 곳은 없다. BookDetail에는 중복 검사할 칸이 없어서다. 수업 StudentService는 이메일, 전화번호 중복 검사에 썼다.
+
+---
+
+#### 6. BookController
+
+```java
+@RestController
+@RequestMapping("/api/books")
+@RequiredArgsConstructor
+public class BookController {
+
+    private final BookService bookService;
+
+    //전체 도서 조회
+    @GetMapping
+    public ResponseEntity<List<BookDTO.Response>> getAllBooks() {
+        List<BookDTO.Response> books = bookService.getAllBooks();
+        return ResponseEntity.ok(books);
+    }
+    // id로 도서 조회
+    @GetMapping("/{id}")
+    public ResponseEntity<BookDTO.Response> getBookById(@PathVariable Long id) {
+        BookDTO.Response book = bookService.getBookById(id);
+        return ResponseEntity.ok(book);
+    }
+    //isbn 조회
+    @GetMapping("/isbn/{isbn}")
+    public ResponseEntity<BookDTO.Response> getBookByIsbn(@PathVariable String isbn) {
+        BookDTO.Response book = bookService.getBookByIsbn(isbn);
+        return ResponseEntity.ok(book);
+    }
+    //저자로 도서 조회
+    @GetMapping("/search/author")
+    public ResponseEntity<List<BookDTO.Response>> searchByAuthor(@RequestParam String author) {
+        List<BookDTO.Response> books = bookService.getBooksByAuthor(author);
+        return ResponseEntity.ok(books);
+    }
+    // 제목으로 도서 조회
+    @GetMapping("/search/title")
+    public ResponseEntity<List<BookDTO.Response>> searchByTitle(@RequestParam String title) {
+        List<BookDTO.Response> books = bookService.getBooksByTitle(title);
+        return ResponseEntity.ok(books);
+    }
+    // 도서등록
+    @PostMapping
+    public ResponseEntity<BookDTO.Response> createBook(
+            @Valid @RequestBody BookDTO.Request createRequest) {
+        BookDTO.Response createBook = bookService.createBook(createRequest);
+        return new ResponseEntity<>(createBook, HttpStatus.CREATED);
+    }
+    // 전체 수정
+    @PutMapping("/{id}")
+    public ResponseEntity<BookDTO.Response> updateBook(
+            @PathVariable Long id,
+            @Valid @RequestBody BookDTO.Request updateRequest) {
+        BookDTO.Response updatedBook = bookService.updateBook(id, updateRequest);
+        return ResponseEntity.ok(updatedBook);
+    }
+    // 삭제
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deleteBook(@PathVariable Long id) {
+        bookService.deleteBook(id);
+        return ResponseEntity.noContent().build();
+    }
+    // 부분 수정 (선택 과제)
+    @PatchMapping("/{id}")
+    public ResponseEntity<BookDTO.Response> patchBook(
+            @PathVariable Long id,
+            @Valid @RequestBody BookDTO.PatchRequest updateRequest) {
+        BookDTO.Response updatedBook = bookService.patchBook(id, updateRequest);
+        return ResponseEntity.ok(updatedBook);
+    }
+    // 상세만 부분 수정 (선택 과제)
+    @PatchMapping("/{id}/detail")
+    public ResponseEntity<BookDTO.Response> patchBookDetail(
+            @PathVariable Long id,
+            @Valid @RequestBody BookDTO.BookDetailPatchRequest updateRequest) {
+        BookDTO.Response updatedBook = bookService.patchBookDetail(id, updateRequest);
+        return ResponseEntity.ok(updatedBook);
+    }
+}
+```
+
+#### 원리 : `@PathVariable`과 `@RequestParam`
+
+| | 값이 있는 곳 | 예 | 매핑에 적는 것 |
+|---|---|---|---|
+| `@PathVariable` | 주소 길 안 | `/api/books/isbn/9780132350884` | `"/isbn/{isbn}"` |
+| `@RequestParam` | `?` 뒤 | `/api/books/search/author?author=Robert` | `"/search/author"` (`?` 앞까지만) |
+
+- 스프링은 요청 주소를 `?` 앞(길)과 `?` 뒤(쿼리)로 나눈다. `@GetMapping`은 길만 비교하고, `?` 뒤의 `author=Robert`는 떼어서 `@RequestParam String author`에 넣는다. 쿼리 이름(`author`)과 변수 이름이 같아야 짝이 맞는다.
+- 그래서 문서 엔드포인트가 `/search/author?author={author}`로 적혀 있어도 매핑에는 `"/search/author"`까지만 적는다.
+
+#### 원리 : PATCH 두 개
+
+- `@PatchMapping`은 "일부만 바꾼다"는 요청을 받는다. PUT과 모양은 같고, 받는 상자와 부르는 Service 메서드만 다르다.
+- 같은 `/api/books/{id}`라도 PUT과 PATCH는 방식이 달라서 겹치지 않는다. 하지만 PATCH 두 개가 같은 주소면 겹친다. 그래서 상세용은 `/{id}/detail`이다.
+
+#### 헷갈렸던 것
+
+- 처음에 `@GetMapping("/search/author?author={author}")`처럼 `?` 뒤까지 매핑에 적었었다. 실제로 들어온 길 `/search/author`와 안 맞아서 404가 난다.
+- 그다음 `?` 뒤만 지우고 `"/search/author?"`로 뒀었다. 스프링 주소 패턴에서 `?`는 "아무 글자 하나"라는 기호라서, `/search/author` 뒤에 글자가 하나 더 있어야만 맞는다. `?`까지 지웠다.
+- 2-3 때 isbn 매핑이 `"/isbn/{isbn}/"`로 끝에 `/`가 있었다. 지금 스프링은 끝 `/`를 맞춰 주지 않아서, 문서 주소(끝 `/` 없음)로 보내면 404다. 끝 `/`를 지웠다.
+- PATCH 두 번째를 복사하고 주소를 안 바꿔서 둘 다 `"/{id}"`였다. 같은 주소, 같은 방식의 메서드가 두 개면 앱이 켜질 때 `Ambiguous mapping` 에러가 난다(2-3 때 BookRestController와 같은 종류).
+
+---
+
+#### 7. Postman 확인
+
+시작할 때 lab_db에는 2-1 때 넣은 홍길동 책(id 3, 상세 없음)만 있었다.
+
+![등록](./images/lab2-4/06-post-effective-java-201.png)
+
+- 사진 설명 : 과제 문서 예시 두 권(Clean Code, Effective Java)을 상세 정보와 함께 등록 → **201 Created**. 응답에 `"detail": { "id": 10, … }`까지 채워져서 나온다.
+  - 콘솔에는 `insert into books` 다음에 `insert into book_details`가 이어서 찍힌다. 책 하나만 `save` 했는데 상세도 들어간 게 cascade다.
+  - 처음엔 JSON 맨 끝 `}`를 빠뜨려서 400 `JSON parse error: Unexpected end-of-input`이 났다. 2-2 때 가져온 Advice의 `HttpMessageNotReadableException` 처리가 잡은 것이다.
+
+![books 표](./images/lab2-4/07-mariadb-select-books.png)
+
+- 사진 설명 : 새 책 번호가 4, 5가 아니라 17, 18이다. 테스트가 lab_db에 저장할 때마다 자동 증가 번호를 하나씩 썼기 때문이다. 롤백으로 데이터는 지워져도, 한 번 쓴 번호는 돌려받지 않는다. 상세 번호가 9, 10인 것도 같은 이유다.
+
+![book_details 표](./images/lab2-4/08-mariadb-select-book-details.png)
+
+- 사진 설명 : 상세 표의 `book_id` 칸에 17, 18이 들어 있다. Service의 `.book(book)` 연결이 외래키 값으로 저장된 것이다.
+
+![isbn 조회](./images/lab2-4/09-get-isbn-200.png)
+
+- 사진 설명 : `GET /api/books/isbn/9780132350884` → 200. 상세까지 한 번에 나온다(`findByIsbnWithBookDetail`).
+
+![저자 검색](./images/lab2-4/10-search-author-200.png)
+
+- 사진 설명 : `GET /api/books/search/author?author=Robert` → 200 + 대괄호 목록 안에 Clean Code. `Robert`만 적어도 나온다(ContainingIgnoreCase). 2-3 때는 `박`만 보내면 빈 목록이었다.
+
+![전체 목록](./images/lab2-4/11-get-all-detail-null.png)
+
+- 사진 설명 : 문서 테스트 목록에는 없지만 확인해 봤다. 홍길동 책은 상세 없이 만든 책이라 `"detail": null`이다. `fromEntity` 삼항 연산자의 "상세 없음" 쪽이다.
+
+![전체 수정](./images/lab2-4/12-put-17-200.png)
+
+- 사진 설명 : 문서 12~13쪽 "4. 수정 (put) - 전체수정". 문서 주소는 `/1`인데 내 Clean Code는 17번이라 `/17`로 보냈다. 문서 JSON 그대로 보내면 DB 값과 똑같아서 바뀌는 게 없다. 그래서 price를 50, edition을 2nd로 바꿔서 보냈다 → 200.
+
+![PUT에 일부만](./images/lab2-4/13-put-partial-400.png)
+
+- 사진 설명 : PATCH 예시를 보내다가 메서드가 PUT으로 돼 있었다. `{"title": "새로운 제목"}`만 보내니 **400**, `author`, `isbn` is required. PUT은 Request로 받아서 필수 칸을 다 보내야 한다. PUT과 PATCH의 차이가 그대로 보이는 화면이다.
+
+![PATCH 제목만](./images/lab2-4/14-patch-title-200.png)
+
+- 사진 설명 : `PATCH /api/books/17`에 `{"title": "새로운 제목"}` → 200. 제목만 바뀌고 저자, 가격(50), 상세는 그대로다.
+  - 이 전에 405 `Request method 'PATCH' is not supported`가 한 번 났다. 코드는 고쳤는데 앱을 다시 안 켜서, 떠 있던 앱에 PATCH 메서드가 없었다. 2-2 때 405와 같은 경우다.
+
+![PATCH 없는 번호](./images/lab2-4/15-patch-id1-404.png)
+
+- 사진 설명 : 문서 주소 `/1`을 그대로 붙여 넣었다 → 404 `Book not found with id: 1`. lab_db에 1번 책이 없어서 `orElseThrow`가 던진 것이다.
+
+![PATCH 가격과 언어](./images/lab2-4/16-patch-price-language-200.png)
+
+- 사진 설명 : `{"price": 15000, "detailRequest": {"language": "Korean"}}` → 200. 가격과 언어만 바뀌고 description, pageCount는 그대로다. 상세 여섯 칸을 한 줄씩 따로 null 체크해서 된다.
+
+![PATCH 주소 끝 줄바꿈](./images/lab2-4/17-patch-detail-newline-404.png)
+
+- 사진 설명 : `/17/detail`로 보냈는데 404 `No static resource api/books/17/detail%0A`. 문서에서 주소를 복사할 때 끝에 줄바꿈이 같이 들어왔다. `%0A`가 줄바꿈 글자다. 그래서 스프링이 `/detail`이 아니라 `/detail+줄바꿈`이라는 주소로 받아서 못 찾았다. 주소창 끝의 `↵`를 지웠다.
+
+![PATCH 상세만](./images/lab2-4/18-patch-detail-description-200.png)
+
+- 사진 설명 : `PATCH /api/books/17/detail`에 `{"description": "새로운 책 설명"}` → 200. 설명만 바뀌고, 앞에서 바꾼 새로운 제목, 15000, Korean은 그대로 남아 있다.
+
+---
+
+#### 정리 : 2-3과 2-4 비교
+
+| | 2-3 | 2-4 |
+|---|---|---|
+| 엔티티 | Book 하나 | Book + BookDetail (1:1, 주인은 BookDetail) |
+| 등록 | 신청서 `toEntity()` → save | Service가 Book, BookDetail을 만들고 양쪽 연결 → Book만 save (cascade) |
+| 하나 조회 | `findById` | 페치 조인 (책과 상세를 쿼리 한 번에) |
+| 저자 검색 | `/author/{author}`, 글자가 똑같아야 | `/search/author?author=`, 일부만 · 대소문자 무시 |
+| 제목 검색 | 없음 | `/search/title?title=` |
+| 신청서 | Create, Update 따로 | Request 하나 (등록 · 전체 수정) + PatchRequest |
+| PUT | 보낸 칸만 | 전체 수정 (필수 칸 다 보내야) |
+| PATCH | 없음 | 보낸 칸만, 상세만 따로도 가능 |
+| 영수증 | BookResponse | Response + `detail` (상세 없으면 `null`) |
+| 삭제 | 책만 | 책 + 상세 (cascade) |
+| 테스트 | `@SpringBootTest` + MariaDB | `@DataJpaTest` + `replace = NONE`(MariaDB), 테스트마다 롤백 |
 
 </details>
