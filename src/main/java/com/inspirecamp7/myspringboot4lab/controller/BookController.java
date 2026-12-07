@@ -79,4 +79,21 @@ public class BookController {
         bookService.deleteBook(id);
         return ResponseEntity.noContent().build();
     }
+
+    @PatchMapping("/{id}")
+    public ResponseEntity<BookDTO.Response> patchBook(
+            @PathVariable Long id,
+            @Valid @RequestBody BookDTO.PatchRequest updateRequest) {
+        BookDTO.Response updatedBook = bookService.patchBook(id, updateRequest);
+        return ResponseEntity.ok(updatedBook);
+    }
+
+    @PatchMapping("/{id}/detail")
+    public ResponseEntity<BookDTO.Response> patchBookDetail(
+            @PathVariable Long id,
+            @Valid @RequestBody BookDTO.BookDetailPatchRequest updateRequest) {
+        BookDTO.Response updatedBook = bookService.patchBookDetail(id, updateRequest);
+        return ResponseEntity.ok(updatedBook);
+    }
+
 }

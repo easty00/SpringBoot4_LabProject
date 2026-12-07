@@ -18,7 +18,7 @@ import java.util.stream.Stream;
 @Transactional(readOnly = true)
 @RequiredArgsConstructor
 public class BookService {
-    
+
     //요청 검증
     //데이터 변환
     //저장소 호출
@@ -60,7 +60,7 @@ public class BookService {
                 .toList();
     }
 
-    public  List<BookDTO.Response> getBooksByTitle(String title){
+    public List<BookDTO.Response> getBooksByTitle(String title) {
         return bookRepository.findByTitleContainingIgnoreCase(title)
                 .stream()
                 .map(BookDTO.Response::fromEntity)
@@ -70,9 +70,9 @@ public class BookService {
     @Transactional
     public BookDTO.Response createBook(BookDTO.Request request) {
         //ISBN이 중복되는지 체크. 중복이면 익셉션이 발생하게 한다.
-        if(bookRepository.existsByIsbn(request.getIsbn())) {
+        if (bookRepository.existsByIsbn(request.getIsbn())) {
             //throw new BusinessException("이미 존재하는 ISBN입니다.", HttpStatus.CONFLICT);
-            throw new BusinessException(ErrorCode.ISBN_DUPLICATE,request.getIsbn());
+            throw new BusinessException(ErrorCode.ISBN_DUPLICATE, request.getIsbn());
         }
 
         Book book = Book.builder()
@@ -151,11 +151,116 @@ public class BookService {
 
     @Transactional
     public void deleteBook(Long id) {
-        if(!bookRepository.existsById(id)) {
+        if (!bookRepository.existsById(id)) {
             throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
                     "Book", "id", id);
         }
         bookRepository.deleteById(id);
     }
 
+    @Transactional
+    public BookDTO.Response patchBook(Long id, BookDTO.PatchRequest request) {
+
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Book", "id", id));
+
+        // 기본정보
+        if (request.getTitle() != null) {
+            book.setTitle(request.getTitle());
+        }
+        if (request.getAuthor() != null) {
+            book.setAuthor(request.getAuthor());
+        }
+        if (request.getIsbn() != null) {
+            if (!book.getIsbn().equals(request.getIsbn()) &&
+                    bookRepository.existsByIsbn(request.getIsbn())) {
+                throw new BusinessException(ErrorCode.ISBN_DUPLICATE, request.getIsbn());
+            }
+            book.setIsbn(request.getIsbn());
+        }
+        if (request.getPrice() != null) {
+            book.setPrice(request.getPrice());
+        }
+        if (request.getPublishDate() != null) {
+            book.setPublishDate(request.getPublishDate());
+        }
+
+        // 추가정보
+        if (request.getDetailRequest() != null) {
+            BookDetail bookDetail = book.getBookDetail();
+
+            // 추가정보가 없는 경우 생성
+            if (bookDetail == null) {
+                bookDetail = new BookDetail();
+                bookDetail.setBook(book);
+                book.setBookDetail(bookDetail);
+            }
+
+            // 추가정보 업데이트
+            if (request.getDetailRequest().getDescription() != null) {
+                bookDetail.setDescription(request.getDetailRequest().getDescription());
+            }
+            if (request.getDetailRequest().getLanguage() != null) {
+                bookDetail.setLanguage(request.getDetailRequest().getLanguage());
+            }
+            if (request.getDetailRequest().getPageCount() != null) {
+                bookDetail.setPageCount(request.getDetailRequest().getPageCount());
+            }
+            if (request.getDetailRequest().getPublisher() != null) {
+                bookDetail.setPublisher(request.getDetailRequest().getPublisher());
+            }
+            if (request.getDetailRequest().getCoverImageUrl() != null) {
+                bookDetail.setCoverImageUrl(request.getDetailRequest().getCoverImageUrl());
+            }
+            if (request.getDetailRequest().getEdition() != null) {
+                bookDetail.setEdition(request.getDetailRequest().getEdition());
+            }
+
+        }
+
+        Book patchBook = bookRepository.save(book);
+        return BookDTO.Response.fromEntity(patchBook);
+    }
+
+    @Transactional
+    public BookDTO.Response patchBookDetail(Long id, BookDTO.BookDetailPatchRequest request) {
+
+        Book book = bookRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Book", "id", id));
+
+        // 추가정보
+        BookDetail bookDetail = book.getBookDetail();
+
+        // 추가정보가 없는 경우 생성
+        if (bookDetail == null) {
+            bookDetail = new BookDetail();
+            bookDetail.setBook(book);
+            book.setBookDetail(bookDetail);
+        }
+
+        // 추가정보 업데이트
+        if (request.getDescription() != null) {
+            bookDetail.setDescription(request.getDescription());
+        }
+        if (request.getLanguage() != null) {
+            bookDetail.setLanguage(request.getLanguage());
+        }
+        if (request.getPageCount() != null) {
+            bookDetail.setPageCount(request.getPageCount());
+        }
+        if (request.getPublisher() != null) {
+            bookDetail.setPublisher(request.getPublisher());
+        }
+        if (request.getCoverImageUrl() != null) {
+            bookDetail.setCoverImageUrl(request.getCoverImageUrl());
+        }
+        if (request.getEdition() != null) {
+            bookDetail.setEdition(request.getEdition());
+        }
+
+        Book patchBook = bookRepository.save(book);
+        return BookDTO.Response.fromEntity(patchBook);
+    }
 }
