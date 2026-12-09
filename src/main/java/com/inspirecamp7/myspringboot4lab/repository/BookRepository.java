@@ -24,4 +24,16 @@ public interface BookRepository extends JpaRepository<Book, Long> {
     @Query("SELECT b FROM Book b LEFT JOIN FETCH b.bookDetail WHERE b.id = :id")
     Optional<Book> findByIdWithBookDetail(@Param("id") Long id);
 
+    // 특정 출판사의 모든 도서를 조회 (상세, 출판사까지 한 번에)
+    @Query("SELECT b FROM Book b " + "LEFT JOIN FETCH b.bookDetail "
+            + "LEFT JOIN FETCH b.publisher " + "WHERE b.publisher.id = :publisherId")
+    List<Book> findByPublisherId(@Param("publisherId") Long publisherId);
+
+    // 특정 출판사의 도서 수를 계산 (출판사를 지우기 전에 확인)
+    Long countByPublisherId(Long publisherId);
+
+    // ID로 도서를 조회하면서 BookDetail과 Publisher를 모두 즉시 로딩
+    @Query("SELECT b FROM Book b " + "LEFT JOIN FETCH b.bookDetail "
+            + "LEFT JOIN FETCH b.publisher " + "WHERE b.id = :id")
+    Optional<Book> findByIdWithAllDetails(@Param("id") Long id);
 }
