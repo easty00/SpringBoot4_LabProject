@@ -134,4 +134,40 @@ public class BookDTO {
         private String coverImageUrl;
         private String edition;
     }
+
+    // 여기부터 2-4 선택 과제 (PATCH)
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class PatchRequest {
+        private String title;
+        private String author;
+
+        @Pattern(regexp = "^(?=(?:\\D*\\d){10}(?:(?:\\D*\\d){3})?$)[\\d-]+$",
+                message = "ISBN must be valid (10 or 13 digits, with or without hyphens)")
+        private String isbn;
+
+        @PositiveOrZero(message = "Price must be positive or zero")
+        private Integer price;
+
+        @PastOrPresent(message = "Publish date cannot be in the future")
+        private LocalDate publishDate;
+
+        @Valid
+        private BookDetailPatchRequest detailRequest;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class BookDetailPatchRequest {
+        private String description;
+        private String language;
+        private Integer pageCount;
+        private String publisher;
+        private String coverImageUrl;
+        private String edition;
+    }
 }
