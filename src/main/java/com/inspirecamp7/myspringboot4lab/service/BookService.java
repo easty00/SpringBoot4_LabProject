@@ -3,10 +3,12 @@ package com.inspirecamp7.myspringboot4lab.service;
 import com.inspirecamp7.myspringboot4lab.controller.dto.BookDTO;
 import com.inspirecamp7.myspringboot4lab.entity.Book;
 import com.inspirecamp7.myspringboot4lab.entity.BookDetail;
+import com.inspirecamp7.myspringboot4lab.entity.Publisher;
 import com.inspirecamp7.myspringboot4lab.exception.BusinessException;
 import com.inspirecamp7.myspringboot4lab.exception.ErrorCode;
 import com.inspirecamp7.myspringboot4lab.repository.BookDetailRepository;
 import com.inspirecamp7.myspringboot4lab.repository.BookRepository;
+import com.inspirecamp7.myspringboot4lab.repository.PublisherRepository;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,8 +25,8 @@ public class BookService {
     //데이터 변환
     //저장소 호출
     private final BookRepository bookRepository;
-
     private final BookDetailRepository bookDetailRepository;
+    private final PublisherRepository publisherRepository;
 
     public List<BookDTO.Response> getAllBooks() {
 //        List<Book> bookList = bookRepository.findAll();
@@ -40,7 +42,7 @@ public class BookService {
     }
 
     public BookDTO.Response getBookById(Long id) {
-        Book book = bookRepository.findByIdWithBookDetail(id)
+        Book book = bookRepository.findByIdWithAllDetails(id)
                 .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
                         "Book", "id", id));
         return BookDTO.Response.fromEntity(book);
@@ -67,6 +69,18 @@ public class BookService {
                 .toList();
     }
 
+    // 2-5 : 출판사별 도서 목록. 출판사가 없으면 404
+    public List<BookDTO.Response> getBooksByPublisherId(Long publisherId) {
+        if (!publisherRepository.existsById(publisherId)) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                    "Publisher", "id", publisherId);
+        }
+        return bookRepository.findByPublisherId(publisherId)
+                .stream()
+                .map(BookDTO.Response::fromEntity)
+                .toList();
+    }
+
     @Transactional
     public BookDTO.Response createBook(BookDTO.Request request) {
         //ISBN이 중복되는지 체크. 중복이면 익셉션이 발생하게 한다.
@@ -75,12 +89,18 @@ public class BookService {
             throw new BusinessException(ErrorCode.ISBN_DUPLICATE, request.getIsbn());
         }
 
+        // 2-5 : 출판사 번호로 출판사 찾기. 없으면 404
+        Publisher publisher = publisherRepository.findById(request.getPublisherId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Publisher", "id", request.getPublisherId()));
+
         Book book = Book.builder()
                 .title(request.getTitle())
                 .author(request.getAuthor())
                 .isbn(request.getIsbn())
                 .price(request.getPrice())
                 .publishDate(request.getPublishDate())
+                .publisher(publisher)
                 .build();
 
         if (request.getDetailRequest() != null) {
@@ -123,6 +143,12 @@ public class BookService {
         book.setIsbn(request.getIsbn());
         book.setPrice(request.getPrice());
         book.setPublishDate(request.getPublishDate());
+
+        // 2-5 : 출판사 번호로 출판사 찾아서 바꾸기. 없으면 404
+        Publisher publisher = publisherRepository.findById(request.getPublisherId())
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND
+                        ,"Publisher", "id", request.getPublisherId()));
+        book.setPublisher(publisher);
 
         // 추가정보
         if (request.getDetailRequest() != null) {

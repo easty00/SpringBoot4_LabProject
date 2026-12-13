@@ -6,18 +6,18 @@
 |---|---|
 | `src/main/java/com/inspirecamp7/myspringboot4lab` | 메인 클래스 (MySpringBoot4LabProjectApplication) |
 | `src/main/java/.../myspringboot4lab/properties` | MyPropProperties - 설정값을 한 번에 묶어 받는 클래스 |
-| `src/main/java/.../myspringboot4lab/runner` | MyPropRunner - 앱이 켜진 직후 설정값을 로그로 찍는 러너 |
+| `src/main/java/.../myspringboot4lab/runner` | MyPropRunner - 앱이 켜진 직후 설정값을 로그로 찍는 러너 / BookDataInitRunner - 출판사·책 샘플 데이터 (실습2-5, 과제 gist) |
 | `src/main/java/.../myspringboot4lab/config` | MyEnvironment, ProdConfig, TestConfig - 빌더와 프로파일 |
-| `src/main/java/.../myspringboot4lab/entity` | Book - books 테이블과 짝인 엔티티 (실습2-1) / BookDetail - 책 상세 정보, Book과 1:1 (실습2-4) |
-| `src/main/java/.../myspringboot4lab/repository` | BookRepository - 도서 저장, 조회 (실습2-1, 2-4에서 검색 · 페치 조인 추가) / BookDetailRepository - 상세 조회 (실습2-4) |
-| `src/main/java/.../myspringboot4lab/controller` | BookRestController - 도서 API 6개 (실습2-2, `lab_2-2` 브랜치) / BookController - Service만 부르는 컨트롤러 (실습2-3, 2-4에서 검색 · PATCH 추가) |
-| `src/main/java/.../myspringboot4lab/controller/dto` | BookDTO - 신청서와 영수증 상자 (실습2-3, 2-4에서 상세 상자 · PATCH 상자로 바뀜) |
-| `src/main/java/.../myspringboot4lab/service` | BookService - 중복 검사, 변환, 트랜잭션 (실습2-3, 2-4에서 상세 연결 · PATCH 추가) |
-| `src/main/java/.../myspringboot4lab/exception` | BusinessException, ErrorCode - 우리 예외와 오류 목록 (실습2-2) |
+| `src/main/java/.../myspringboot4lab/entity` | Book - books 테이블과 짝인 엔티티 (실습2-1) / BookDetail - 책 상세 정보, Book과 1:1 (실습2-4) / Publisher - 출판사, Book과 1:N (실습2-5) |
+| `src/main/java/.../myspringboot4lab/repository` | BookRepository - 도서 저장, 조회 (실습2-1, 2-4에서 검색 · 페치 조인 추가) / BookDetailRepository - 상세 조회 (실습2-4) / PublisherRepository (실습2-5, BookRepository에도 출판사 쿼리 추가) |
+| `src/main/java/.../myspringboot4lab/controller` | BookRestController - 도서 API 6개 (실습2-2, `lab_2-2` 브랜치) / BookController - Service만 부르는 컨트롤러 (실습2-3, 2-4에서 검색 · PATCH 추가) / PublisherController - 출판사 API 7개 (실습2-5) |
+| `src/main/java/.../myspringboot4lab/controller/dto` | BookDTO - 신청서와 영수증 상자 (실습2-3, 2-4에서 상세 상자 · PATCH 상자, 2-5에서 gist로 바꾸고 출판사 칸 추가) / PublisherDTO (실습2-5, 과제 gist) |
+| `src/main/java/.../myspringboot4lab/service` | BookService - 중복 검사, 변환, 트랜잭션 (실습2-3, 2-4에서 상세 연결 · PATCH, 2-5에서 출판사 연결 추가) / PublisherService (실습2-5) |
+| `src/main/java/.../myspringboot4lab/exception` | BusinessException, ErrorCode - 우리 예외와 오류 목록 (실습2-2, 2-5에서 ErrorCode를 gist로 바꿈) |
 | `src/main/java/.../myspringboot4lab/exception/advice` | ErrorObject, DefaultExceptionAdvice - 예외를 JSON 응답으로 (실습2-2) |
-| `src/test/java/.../myspringboot4lab/repository` | BookRepositoryTest - 등록, 조회, 수정, 삭제 테스트 (실습2-1, `lab_2-1` 브랜치) / 1:1 저장 · 페치 조인 · 검색 테스트 (실습2-4, 과제 gist) |
+| `src/test/java/.../myspringboot4lab/repository` | BookRepositoryTest - 등록, 조회, 수정, 삭제 테스트 (실습2-1, `lab_2-1` 브랜치) / 1:1 저장 · 페치 조인 · 검색 테스트 (실습2-4, 과제 gist. 2-5에서 BookDetailRepositoryTest로 이름 바꿈) / 새 BookRepositoryTest, PublisherRepositoryTest (실습2-5, 과제 gist, H2) |
 | `src/main/resources/application.properties` | 공통 설정 (myprop 값, 켤 프로파일) |
-| `src/main/resources/application-prod.properties` | prod 프로파일용 설정 (로그 레벨 INFO, 실습2-1부터 MariaDB lab_db 연결) |
+| `src/main/resources/application-prod.properties` | prod 프로파일용 설정 (로그 레벨 INFO, 실습2-1부터 MariaDB lab_db 연결, 2-5에서 `database-platform` 줄 삭제) |
 | `src/main/resources/application-test.properties` | test 프로파일용 설정 (로그 레벨 DEBUG) |
 | `src/main/resources/banner.txt` | 실행할 때 나오는 배너 |
 | `.mvn/wrapper/maven-wrapper.properties` | 메이븐 버전을 3.9.11로 바꾼 파일 |
@@ -26,6 +26,7 @@
 | `images/lab2-2` | 실습2-2 캡처 |
 | `images/lab2-3` | 실습2-3 캡처 |
 | `images/lab2-4` | 실습2-4 캡처 |
+| `images/lab2-5` | 실습2-5 캡처 |
 
 ## 실습 진행 현황
 
@@ -36,6 +37,7 @@
 | 실습2-2 | BookRestController, 예외 처리, Postman으로 API 6개 확인 (`lab_2-2` 브랜치) | 완료 |
 | 실습2-3 | Service, DTO, @Valid, ErrorCode, Stream으로 나눠 만든 API 7개 (`lab_2-3` 브랜치) | 완료 |
 | 실습2-4 | Book ↔ BookDetail 1:1, 페치 조인, 검색, PATCH(선택)까지 API 10개 (`lab_2-4` 브랜치) | 완료 |
+| 실습2-5 | Publisher ↔ Book 1:N, 샘플 데이터 러너, 출판사 API 7개, Postman 23개 (`lab_2-5` 브랜치) | 완료 |
 
 ---
 
@@ -2631,5 +2633,855 @@ public class BookController {
 | 영수증 | BookResponse | Response + `detail` (상세 없으면 `null`) |
 | 삭제 | 책만 | 책 + 상세 (cascade) |
 | 테스트 | `@SpringBootTest` + MariaDB | `@DataJpaTest` + `replace = NONE`(MariaDB), 테스트마다 롤백 |
+
+</details>
+
+---
+
+### 2026-12-09 ~ 12-13 ::: [Spring Boot 실습2-5] Publisher와 Book (1:N 연관관계)
+
+<details>
+<summary>실습2-5 펼쳐 보기</summary>
+
+- 브랜치 : `lab_2-5` (`lab_2-4`에서 갈라져 나옴)
+- 파일
+  - 새로 만듦 : `entity/Publisher.java`, `repository/PublisherRepository.java`, `service/PublisherService.java`, `controller/PublisherController.java`
+  - 과제 gist 복사 : `controller/dto/PublisherDTO.java`, `controller/dto/BookDTO.java`(통째로 바꾸고 2-4 PATCH 상자를 다시 붙임), `exception/ErrorCode.java`, `runner/BookDataInitRunner.java`, 테스트 `BookRepositoryTest.java`, `PublisherRepositoryTest.java`
+  - 고침 : `entity/Book.java`(`publisher` 칸), `repository/BookRepository.java`(메서드 3개), `service/BookService.java`(출판사 연결), `application-prod.properties`(`database-platform` 줄 삭제)
+  - 이름 바꿈 : 2-4의 `BookRepositoryTest.java` → `BookDetailRepositoryTest.java`
+- 소요시간 : 약 __시간
+- 참고한 예제
+  - 수업 레포 SpringBoot4_Project `student_department_2-3` 브랜치 : `entity/Department.java`, `entity/Student.java`, `repository/DepartmentRepository.java`, `repository/StudentRepository.java`, `service/DepartmentService.java`, `controller/DepartmentController.java`
+  - 강사님 레포 `vega2k8s/MySpringBootProject` `student1toN` 브랜치 : `controller/StudentDetailController.java` (컨트롤러 이름 바꾸기가 무슨 뜻인지 확인)
+  - TIL 12/04 (1:N, `@Builder.Default`, 연관관계 편의 메서드)
+
+#### 핵심 하나 : 출판사 한 곳이 책 여러 권을 낸다
+
+```
+publishers                                books
++--------------+------------------+       +----+------------------------------+--------------+
+| publisher_id | name             |       | id | title                        | publisher_id |
++--------------+------------------+       +----+------------------------------+--------------+
+| 1            | Penguin Random…  | ◀──── | 7  | Atomic Habits                | 1            |
+|              |                  | ◀──── | 8  | The Pragmatic Programmer     | 1            |
+| 2            | O'Reilly Media   | ◀──── | 1  | Effective Java               | 2            |
+|              |                  | ◀──── | 2  | Java: The Complete Reference | 2            |
++--------------+------------------+       +----+------------------------------+--------------+
+```
+
+- 출판사 하나가 책 여러 권을 내고, 책은 출판사 하나에서 나온다. 그래서 1:N이다.
+- 끈(`publisher_id`)은 **책 표**에 있다. 출판사 한 줄에 책 번호 100개를 적을 칸은 만들 수 없지만, 책마다 "내 출판사는 2번"이라고 한 칸씩 적는 건 된다. 출석부 표지에 30명 이름을 다 적는 대신, 학생 이름표마다 "3반"이라고 적는 것과 같다.
+- 끈을 가진 쪽이 주인이니까 **Book이 주인**이다. Book은 상세와의 1:1에서는 주인이 아니었는데, 출판사와의 1:N에서는 주인이다.
+
+| | 2-4 (1:1) 책 - 상세 | 2-5 (1:N) 출판사 - 책 |
+|---|---|---|
+| 끈이 있는 표 | `book_details.book_id` | `books.publisher_id` |
+| 주인 | BookDetail | **Book** |
+| 주인 쪽 | `@OneToOne` + `@JoinColumn(unique = true)` | `@ManyToOne` + `@JoinColumn` |
+| 반대쪽 | `@OneToOne(mappedBy = "book")` | `@OneToMany(mappedBy = "publisher")` + `List` |
+
+#### 만든 API (출판사 쪽, 새로 만든 7개)
+
+| 하는 일 | 메서드 · 주소 | 성공 | 실패 |
+|---|---|---|---|
+| 출판사 목록 (책 수 포함) | GET `/api/publishers` | 200 | - |
+| 번호로 하나 (책 목록 포함) | GET `/api/publishers/{id}` | 200 | 404 |
+| 이름으로 하나 | GET `/api/publishers/name/{name}` | 200 | 404 |
+| 출판사별 책 목록 | GET `/api/publishers/{id}/books` | 200 | 404 |
+| 등록 | POST `/api/publishers` | 201 | 400, 409 (이름 중복) |
+| 수정 | PUT `/api/publishers/{id}` | 200 | 400, 404, 409 |
+| 삭제 | DELETE `/api/publishers/{id}` | 204 | 404, 409 (책이 있음) |
+
+책 쪽 주소는 2-4 BookController 그대로다. 책을 등록·수정할 때 `publisherId`를 받아 출판사를 연결하는 건 Service가 한다.
+
+---
+
+#### 1. 엔티티 : Publisher 만들기 + Book에 칸 하나
+
+```java
+@Entity
+@Table(name = "publishers")
+@NoArgsConstructor
+@AllArgsConstructor
+@Getter @Setter
+@Builder
+public class Publisher {
+
+    @Id
+    @GeneratedValue(strategy = GenerationType.IDENTITY)
+    @Column(name = "publisher_id")
+    private Long id;
+
+    @Column(nullable = false, unique = true)
+    private String name;
+
+    private LocalDate establishedDate;
+
+    private String address;
+
+    // 1:N 에서 1 을 담당함.
+    @OneToMany(mappedBy = "publisher", cascade = CascadeType.ALL, fetch = FetchType.LAZY)
+    @JsonIgnore
+    @Builder.Default
+    private List<Book> books = new ArrayList<>();
+
+    // 연관관계 편의 메서드 : 양쪽을 한 번에 맞춤
+    public void addBook(Book book) {
+        books.add(book);
+        book.setPublisher(this);
+    }
+
+    public void removeBook(Book book) {
+        books.remove(book);
+        book.setPublisher(null);
+    }
+}
+```
+
+`Book.java`의 `bookDetail` 칸 아래에 추가한 것
+
+```java
+    // N:1 에서 N쪽
+    @ManyToOne(fetch = FetchType.LAZY)
+    @JoinColumn(name = "publisher_id")
+    private Publisher publisher;
+```
+
+#### 원리 : 줄마다 왜 이렇게 생겼나
+
+- `@ManyToOne(fetch = FetchType.LAZY)` (Book) → "책 여러 권(Many)이 출판사 하나(One)에". 이름 앞쪽이 지금 클래스다. `@ManyToOne`은 기본이 즉시 가져오기라서, 그대로 두면 책을 꺼낼 때마다 출판사 SELECT가 따라 나간다. 그래서 LAZY를 직접 적는다.
+- `@JoinColumn(name = "publisher_id")` (Book) → books 표에 끈 칸을 만든다. 2-4와 달리 `unique`가 없다. 같은 출판사 번호가 여러 책에 들어가야 하니까.
+- `@OneToMany(mappedBy = "publisher")` (Publisher) → 출판사는 끈이 없어서 "끈은 Book의 `publisher` 칸이 관리한다"고 가리키기만 한다. 그래서 publishers 표에는 책 관련 칸이 안 생긴다. `books` 목록은 자바에서만 쓰는 것이다.
+- `cascade = CascadeType.ALL` (Publisher) → 출판사를 저장하거나 지우면 목록의 책도 같이 저장되고 지워진다. 그래서 "책이 있는 출판사는 삭제 거부(409)"를 Service에서 꼭 막아야 한다. 안 막으면 출판사 하나 지우다가 책이 다 날아간다.
+- `@JsonIgnore` (Publisher) → Publisher를 JSON으로 바꿀 때 `books` 칸은 건너뛴다. 없으면 출판사 → 책들 → 각 책의 출판사 → 그 출판사의 책들… 끝없이 돈다(순환 참조). DTO로 내보내니 실제로 걸릴 일은 거의 없지만 다이어그램대로 안전장치를 둔다.
+- `@Builder.Default` + `= new ArrayList<>()` (Publisher) → 빌더로 만들면 안 넣은 칸은 `null`이다. 그러면 `addBook`에서 `books.add(…)` 하는 순간 NullPointerException이다. 이걸 붙이면 빌더로 만들어도 빈 목록으로 시작한다.
+- `addBook` / `removeBook` → DB에 실제로 저장되는 건 **주인 쪽 `book.setPublisher(…)`**다. 출판사 목록에만 넣으면 끈이 안 채워진다. 반대로 책 쪽만 바꾸면 DB는 맞지만 같은 트랜잭션 안에서 `publisher.getBooks()`에 그 책이 안 보인다. 그래서 두 줄을 한 메서드로 묶었다. 2-4 Service에서 `.book(book)`과 `book.setBookDetail(…)`을 따로 쓰던 걸 엔티티 안으로 옮긴 셈이다.
+
+![publishers 표 생성](./images/lab2-5/01-entity-create-table-publishers.png)
+
+- 사진 설명 : 앱을 켜니 `create table publishers (publisher_id … auto_increment, … name … not null …)`, `unique (name)`, 그리고 `foreign key (publisher_id) references publishers (publisher_id)`가 찍혔다. 책 표의 끈이 출판사 번호를 가리킨다.
+
+#### 헷갈렸던 것
+
+- Book의 `publisher`에는 `nullable = false`를 안 붙였다. lab_db에 출판사 없는 옛날 책(2-4의 3, 17, 18번)이 있어서, 붙이면 칸을 추가하다가 에러가 난다.
+
+---
+
+#### 2. Repository
+
+```java
+public interface PublisherRepository extends JpaRepository<Publisher, Long> {
+
+    Optional<Publisher> findByName(String name);
+
+    // 출판사 + 그 출판사의 책들 + 각 책의 상세까지 쿼리 한 번에 가져온다
+    @Query("SELECT p FROM Publisher p " + "LEFT JOIN FETCH p.books b "
+            + "LEFT JOIN FETCH b.bookDetail " + "Where p.id = :id")
+    Optional<Publisher> findByIdWithBooks(@Param("id") Long id);
+
+    boolean existsByName(String name);
+}
+```
+
+`BookRepository.java`에 추가한 것
+
+```java
+    // 특정 출판사의 모든 도서를 조회 (상세, 출판사까지 한 번에)
+    @Query("SELECT b FROM Book b " + "LEFT JOIN FETCH b.bookDetail "
+            + "LEFT JOIN FETCH b.publisher " + "WHERE b.publisher.id = :publisherId")
+    List<Book> findByPublisherId(@Param("publisherId") Long publisherId);
+
+    // 특정 출판사의 도서 수를 계산 (출판사를 지우기 전에 확인)
+    Long countByPublisherId(Long publisherId);
+
+    // ID로 도서를 조회하면서 BookDetail과 Publisher를 모두 즉시 로딩
+    @Query("SELECT b FROM Book b " + "LEFT JOIN FETCH b.bookDetail "
+            + "LEFT JOIN FETCH b.publisher " + "WHERE b.id = :id")
+    Optional<Book> findByIdWithAllDetails(@Param("id") Long id);
+```
+
+#### 원리 : 페치 조인이 두 번인 이유
+
+- 출판사 하나를 조회하면 책 목록까지 보여 준다. 페치 조인 없이 꺼내면 출판사 SELECT 1번 → `getBooks()` 할 때 책 SELECT 1번 → 책마다 상세 SELECT 1번씩이다. Book의 `bookDetail`은 `mappedBy` 쪽 1:1이라 LAZY가 안 먹어서다(2-4). 책 5권이면 7번이다. 두 줄로 묶으면 1번이다.
+- `p.books b`의 `b`는 "책들을 b라고 부르자"는 별명이다. 그 별명으로 다음 줄에서 `b.bookDetail`을 이어서 가져온다.
+- **`LEFT`가 중요하다.** 방금 만든, 책이 0권인 출판사도 조회돼야 한다. `LEFT` 없이 쓰면 책 없는 출판사는 결과가 비어서 있는데도 404가 난다.
+- `countByPublisherId`는 이름 규칙만으로 `SELECT COUNT(…) … WHERE publisher_id = ?`가 된다. 책을 다 꺼내서 세지 않고 DB가 숫자만 준다. 출판사 목록의 `bookCount`와, 삭제 전 "책 있나?" 확인에 쓴다.
+- `b.publisher.id`는 "책의 출판사 칸 → 그 출판사의 id"로 따라가는 길이다. 2-4의 `findByBookId`와 같은 원리다.
+
+![Repository 넣고 실행](./images/lab2-5/02-repository-app-started.png)
+
+- 사진 설명 : `@Query` 안의 JPQL은 앱이 켜질 때 미리 검사한다. 오타가 있으면 여기서 바로 에러가 나는데, 끝까지 떴다. `Where`처럼 대소문자가 섞여도 JPQL 키워드는 상관없다.
+
+---
+
+#### 3. DTO, ErrorCode (과제 gist)
+
+`PublisherDTO.java`
+
+```java
+public class PublisherDTO {
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class Request {
+        @NotBlank(message = "Publisher name is required")
+        @Size(max = 100, message = "Publisher name cannot exceed 100 characters")
+        private String name;
+
+        @PastOrPresent(message = "Established date cannot be in the future")
+        private LocalDate establishedDate;
+
+        @Size(max = 200, message = "Address cannot exceed 200 characters")
+        private String address;
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class Response {
+        private Long id;
+        private String name;
+        private LocalDate establishedDate;
+        private String address;
+        private Long bookCount;
+        private List<BookDTO.SimpleResponse> books;
+
+        public static Response fromEntity(Publisher publisher) {
+            return Response.builder()
+                    .id(publisher.getId())
+                    .name(publisher.getName())
+                    .establishedDate(publisher.getEstablishedDate())
+                    .address(publisher.getAddress())
+                    .bookCount((long) publisher.getBooks().size())
+                    .books(publisher.getBooks().stream()
+                            .map(BookDTO.SimpleResponse::fromEntity)
+                            .collect(Collectors.toList()))
+                    .build();
+        }
+    }
+
+    @Data
+    @NoArgsConstructor
+    @AllArgsConstructor
+    @Builder
+    public static class SimpleResponse {
+        private Long id;
+        private String name;
+        private LocalDate establishedDate;
+        private String address;
+        private Long bookCount;
+
+        public static SimpleResponse fromEntity(Publisher publisher) {
+            return SimpleResponse.builder()
+                    .id(publisher.getId())
+                    .name(publisher.getName())
+                    .establishedDate(publisher.getEstablishedDate())
+                    .address(publisher.getAddress())
+                    .build();
+        }
+
+        public static SimpleResponse fromEntityWithCount(Publisher publisher, Long bookCount) {
+            return SimpleResponse.builder()
+                    .id(publisher.getId())
+                    .name(publisher.getName())
+                    .establishedDate(publisher.getEstablishedDate())
+                    .address(publisher.getAddress())
+                    .bookCount(bookCount)
+                    .build();
+        }
+    }
+}
+```
+
+`BookDTO.java`에서 2-4와 달라진 곳
+
+```java
+    public static class Request {
+        // … title, author, isbn, price 는 2-4와 같음
+        @PastOrPresent(message = "Publish date cannot be in the future")   // @Past → @PastOrPresent
+        private LocalDate publishDate;
+
+        @NotNull(message = "Publisher ID is required")                      // 2-5 추가
+        private Long publisherId;
+
+        @Valid
+        private BookDetailDTO detailRequest;
+    }
+
+    public static class Response {
+        // … 2-4 칸들
+        private PublisherDTO.SimpleResponse publisher;                       // 2-5 추가
+        private BookDetailResponse detail;
+
+        public static Response fromEntity(Book book) {
+            PublisherDTO.SimpleResponse publisherResponse = book.getPublisher() != null
+                    ? PublisherDTO.SimpleResponse.fromEntity(book.getPublisher())
+                    : null;
+            // … 상세 처리는 2-4와 같음
+        }
+    }
+
+    // 2-5 추가 : 출판사 영수증 안에 들어가는 짧은 책 영수증
+    public static class SimpleResponse {
+        private Long id;
+        private String title;
+        private String author;
+        private String isbn;
+        // fromEntity 생략
+    }
+```
+
+`ErrorCode.java`에서 새로 쓰는 두 줄
+
+```java
+    PUBLISHER_NAME_DUPLICATE("Publisher already exists with name: %s", HttpStatus.CONFLICT),
+    PUBLISHER_HAS_BOOKS("Cannot delete publisher with id: %s. It has %s books", HttpStatus.CONFLICT),
+```
+
+#### 원리 : 영수증이 두 종류인 이유
+
+| 상자 | 언제 | 들어 있는 것 |
+|---|---|---|
+| `PublisherDTO.Request` | 출판사 등록 · 수정 신청서 | name 필수, 설립일 미래 X |
+| `PublisherDTO.Response` | 출판사 **하나** 조회 | 기본 칸 + `bookCount` + **`books` 목록** |
+| `PublisherDTO.SimpleResponse` | 출판사 **목록**, 책 영수증 안의 출판사 칸 | 기본 칸 + `bookCount`. 책 목록 없음 |
+| `BookDTO.SimpleResponse` | 출판사 영수증 안의 책 목록 | id, title, author, isbn. 출판사 칸 없음 |
+
+- 출판사 하나를 볼 때는 책 목록까지 보여 준다. `Response.fromEntity`가 `getBooks()`를 꺼내니까, Service는 페치 조인 메서드로 꺼내야 한다.
+- 출판사 **목록**에서 출판사마다 책을 다 꺼내면 낭비다. 그래서 목록은 책 없는 `SimpleResponse`를 쓰고, 책 수는 `countByPublisherId`로 숫자만 받아 `fromEntityWithCount`로 넣는다.
+- 책 영수증 안에 출판사를 넣을 때는 count 없는 `fromEntity`를 쓴다. 그래서 책 응답 안의 출판사는 `"bookCount": null`이다.
+- **순환 참조를 끊는 법** : 책 영수증 → 출판사 짧은 영수증(책 목록 없음), 출판사 영수증 → 책 짧은 영수증(출판사 칸 없음). 양쪽 다 짧은 영수증에서 고리가 끊긴다. 2-4에서 상세 영수증에 book 칸을 안 둔 것과 같은 생각이다.
+- 책 신청서는 출판사를 통째로 받지 않고 **번호(`publisherId`)만** 받는다. Service가 그 번호로 진짜 출판사를 찾아 연결한다. `@NotNull`이라 이제 출판사 없는 책은 등록할 수 없다.
+- `PUBLISHER_HAS_BOOKS`는 `%s`가 두 개라 Service에서 출판사 번호와 책 수, 두 값을 넘긴다.
+
+![DTO 넣고 실행](./images/lab2-5/03-dto-app-started.png)
+
+#### 헷갈렸던 것
+
+- **gist에는 `package` 줄과 import 줄이 아예 없다.** 클래스 본문만 있다. 그래서 PublisherDTO의 `List`, `Publisher` import를 직접 넣었다. 처음에 `import myspringboot4lab.entity.Publisher;`처럼 앞의 `com.inspirecamp7.`을 빠뜨려서 빨간 줄이 났다. 패키지 이름은 처음부터 끝까지 다 써야 한다.
+- **BookDTO를 gist로 통째로 바꾸니 2-4 PATCH 상자가 사라졌다.** PATCH는 2-4 선택 과제라 강사님 gist에는 처음부터 없다. 그래서 BookService, BookController의 PATCH 메서드가 빨개졌고, `PatchRequest`, `BookDetailPatchRequest`를 BookDTO 맨 아래에 다시 붙였다(날짜 검사는 `@PastOrPresent`로 맞춤).
+
+---
+
+#### 4. BookDataInitRunner (과제 gist) : 샘플 데이터
+
+```java
+@Component
+@Order(2) // After DataInitRunner
+@RequiredArgsConstructor
+@Slf4j
+public class BookDataInitRunner implements CommandLineRunner {
+
+    private final PublisherRepository publisherRepository;
+    private final BookRepository bookRepository;
+
+    @Override
+    @Transactional
+    public void run(String... args) throws Exception {
+        log.info("Starting book data initialization...");
+
+        // Check if data already exists
+        if (publisherRepository.count() > 0) {
+            log.info("Publisher data already exists, skipping book initialization");
+            return;
+        }
+
+        // Create publishers
+        List<Publisher> publishers = createPublishers();
+
+        // Create books
+        createBooks(publishers);
+
+        log.info("Book data initialization completed successfully");
+    }
+
+    // createPublishers() : 출판사 4곳을 builder로 만들어 saveAll
+    // createBooks()      : 책 8권을 만들어 saveAll (출판사마다 2권, 마지막 1권은 상세 없음)
+
+    private Book createBookWithDetail(String title, String author, String isbn, Integer price,
+                                      LocalDate publishDate, Publisher publisher,
+                                      String description, String language, Integer pageCount,
+                                      String detailPublisher, String coverImageUrl, String edition) {
+        BookDetail detail = BookDetail.builder()
+                .description(description)
+                .language(language)
+                .pageCount(pageCount)
+                .publisher(detailPublisher)
+                .coverImageUrl(coverImageUrl)
+                .edition(edition)
+                .build();
+
+        Book book = Book.builder()
+                .title(title)
+                .author(author)
+                .isbn(isbn)
+                .price(price)
+                .publishDate(publishDate)
+                .publisher(publisher)
+                .bookDetail(detail)
+                .build();
+
+        detail.setBook(book);
+        return book;
+    }
+}
+```
+
+#### 원리
+
+- `CommandLineRunner` → 실습1의 MyPropRunner처럼 앱이 다 뜬 뒤 `run()`이 한 번 실행된다. `@Order(2)`는 러너가 여러 개일 때의 순서다. 주석의 DataInitRunner는 강사님 학생 데이터용이라 내 프로젝트에는 없다.
+- `@Transactional` → 안에서 하는 저장 전부를 한 묶음으로 처리한다. 중간에 하나라도 실패하면 전부 취소된다.
+- `count() > 0`이면 `return` → 러너는 앱을 켤 때마다 돈다. 이미 출판사가 있으면 건너뛴다. 이게 없으면 두 번째 실행부터 출판사 이름 unique에 걸려 앱이 안 뜬다.
+- **출판사를 먼저 저장**한다. 저장해야 출판사 번호가 생기고, 책이 그 번호를 끈으로 가진다. Book의 `publisher` 칸에는 cascade가 없어서 저장 안 된 출판사를 가리키면 에러다.
+- `createBookWithDetail` → `.bookDetail(detail)`과 `detail.setBook(book)`으로 책과 상세를 양쪽 다 잇는다. 2-4 Service 등록과 같다. 책만 `saveAll` 하면 cascade로 상세도 들어간다.
+- 책에는 `.publisher(…)`만 하고 `addBook`은 안 쓴다. DB의 끈은 주인(Book) 쪽 값으로 저장되니까 DB는 맞다. 출판사의 자바 목록은 안 맞지만 러너가 끝나면 버려지는 객체라 상관없다.
+- 샘플 결과 : 출판사 1 Penguin Random House, 2 O'Reilly Media, 3 Prentice Hall, 4 Manning Publications. 책 1~8번(출판사마다 2권). 8번 The Pragmatic Programmer는 상세가 없다(`"detail": null` 확인용).
+
+#### 헷갈렸던 것
+
+- gist에 import가 없어서 `@Transactional`이 빨갰다. `import org.springframework.transaction.annotation.Transactional;`을 넣었다.
+- **lab_db를 비우고 시작했다.** 그대로 두면 출판사는 1번부터지만 책은 2-4 데이터 뒤로 번호가 붙어서, 문서 Postman 예시의 `/api/books/1` 같은 번호와 안 맞는다. 끈으로 엮인 쪽부터 `DROP TABLE book_details; DROP TABLE books; DROP TABLE publishers;` 순서로 지웠다. 앱을 다시 켜면 `ddl-auto=update`가 표를 새로 만들고 러너가 1번부터 넣는다.
+
+![표 다시 만들기](./images/lab2-5/05-app-recreate-tables.png)
+
+- 사진 설명 : 표를 지운 뒤 앱을 켜니 `create table book_details`, `create table books`, `create table publishers`가 다시 찍혔다.
+
+---
+
+#### 5. 테스트 : 세 개 다 H2로
+
+- 2-4의 `BookRepositoryTest`는 `BookDetailRepositoryTest`로 이름을 바꿨다(문서 6번).
+- 새 `BookRepositoryTest`, `PublisherRepositoryTest`는 gist 복사다. `@BeforeEach`로 테스트마다 출판사 "Penguin Random House"와 isbn `978-0132350884` 책을 먼저 넣고 시험한다.
+
+```java
+@DataJpaTest
+public class PublisherRepositoryTest {
+
+    @Autowired
+    private TestEntityManager entityManager;
+
+    @Autowired
+    private PublisherRepository publisherRepository;
+
+    private Publisher publisher;
+
+    @BeforeEach
+    void setUp() {
+        publisher = Publisher.builder()
+                .name("Penguin Random House")
+                .establishedDate(LocalDate.of(2013, 7, 1))
+                .address("1745 Broadway, New York, NY")
+                .build();
+        entityManager.persistAndFlush(publisher);
+    }
+    // findByName, existsByName, findByIdWithBooks 테스트 5개
+}
+```
+
+#### 원리
+
+- `@BeforeEach` → 테스트 메서드 하나하나 **직전마다** 실행된다. 테스트끼리 같은 출발점에서 시작하게 해 준다.
+- `TestEntityManager.persistAndFlush` → 레포지토리를 거치지 않고 테스트용 데이터를 바로 DB에 넣는다. 레포지토리 메서드를 시험하면서 그 레포지토리로 준비까지 하면 무엇이 맞는지 헷갈리니까, 준비는 따로 한다.
+
+#### 헷갈렸던 것 : 왜 H2로 바꿨나
+
+- 2-4에서는 `@AutoConfigureTestDatabase(replace = NONE)`로 테스트를 MariaDB(lab_db)에서 돌렸다.
+- 그런데 새 테스트가 넣는 출판사 이름과 isbn이 **러너 샘플과 똑같다.** lab_db로 돌리면 unique에 걸려서 다 실패한다. `martin` 저자 검색이 1권이라는 검사도 샘플 때문에 틀어진다.
+- 새 테스트에는 `@AutoConfigureTestDatabase`가 없다. 즉 강사님은 테스트마다 **빈 H2**에서 도는 걸 생각하고 만들었다.
+- 2-4 때 고를 수 있던 다른 방법으로 맞췄다.
+  - `application-prod.properties`에서 `spring.jpa.database-platform=…MariaDBDialect` 줄을 지웠다. 이 줄이 있으면 H2에게도 MariaDB 말투로 CREATE TABLE을 보내서 표가 안 만들어진다(2-4 때 `Table "BOOKS" not found`). 지우면 Hibernate가 붙은 DB를 보고 말투를 알아서 고른다.
+  - `BookDetailRepositoryTest`의 `@AutoConfigureTestDatabase(replace = NONE)`도 주석 처리했다.
+- 이제 세 테스트 모두 매번 빈 H2에서 자기 데이터만 넣고 시험한다. lab_db 상태와 상관없다. `@DataJpaTest`는 `CommandLineRunner`를 띄우지 않아서 러너 샘플도 안 들어간다.
+
+![테스트 19개 통과](./images/lab2-5/04-tests-19-pass.png)
+
+- 사진 설명 : `repository` 폴더 우클릭 → 테스트 실행. PublisherRepositoryTest 5개, BookDetailRepositoryTest 5개, BookRepositoryTest 9개, 합쳐서 19개 통과.
+
+---
+
+#### 6. PublisherService
+
+```java
+@Service
+@RequiredArgsConstructor
+@Transactional(readOnly = true)
+public class PublisherService {
+
+    private final PublisherRepository publisherRepository;
+    private final BookRepository bookRepository;
+
+    // 모든 출판사 조회 - 출판사마다 책 수를 세어서 넣는다
+    public List<PublisherDTO.SimpleResponse> getAllPublishers() {
+        return publisherRepository.findAll()
+                .stream()
+                .map(publisher -> PublisherDTO.SimpleResponse.fromEntityWithCount(
+                        publisher, bookRepository.countByPublisherId(publisher.getId())))
+                .toList();
+    }
+
+    // ID로 출판사 조회 - 책 목록까지 한 번에
+    public PublisherDTO.Response getPublisherById(Long id) {
+        Publisher publisher = publisherRepository.findByIdWithBooks(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Publisher", "id", id));
+        return PublisherDTO.Response.fromEntity(publisher);
+    }
+
+    // 이름으로 출판사 조회
+    public PublisherDTO.Response getPublisherByName(String name) {
+        Publisher publisher = publisherRepository.findByName(name)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Publisher", "name", name));
+        return PublisherDTO.Response.fromEntity(publisher);
+    }
+
+    // 출판사 등록 - 이름 중복이면 409
+    @Transactional
+    public PublisherDTO.Response createPublisher(PublisherDTO.Request request) {
+        if (publisherRepository.existsByName(request.getName())) {
+            throw new BusinessException(ErrorCode.PUBLISHER_NAME_DUPLICATE, request.getName());
+        }
+
+        Publisher publisher = Publisher.builder()
+                .name(request.getName())
+                .establishedDate(request.getEstablishedDate())
+                .address(request.getAddress())
+                .build();
+
+        Publisher savedPublisher = publisherRepository.save(publisher);
+        return PublisherDTO.Response.fromEntity(savedPublisher);
+    }
+
+    // 출판사 수정 - 이름을 바꾸는데 다른 출판사가 쓰고 있으면 409
+    @Transactional
+    public PublisherDTO.Response updatePublisher(Long id, PublisherDTO.Request request) {
+        Publisher publisher = publisherRepository.findById(id)
+                .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                        "Publisher", "id", id));
+
+        if (!publisher.getName().equals(request.getName()) &&
+                publisherRepository.existsByName(request.getName())) {
+            throw new BusinessException(ErrorCode.PUBLISHER_NAME_DUPLICATE, request.getName());
+        }
+
+        publisher.setName(request.getName());
+        publisher.setEstablishedDate(request.getEstablishedDate());
+        publisher.setAddress(request.getAddress());
+
+        Publisher updatedPublisher = publisherRepository.save(publisher);
+        return PublisherDTO.Response.fromEntity(updatedPublisher);
+    }
+
+    // 출판사 삭제 - 책이 있으면 409
+    @Transactional
+    public void deletePublisher(Long id) {
+        if (!publisherRepository.existsById(id)) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                    "Publisher", "id", id);
+        }
+
+        Long bookCount = bookRepository.countByPublisherId(id);
+        if (bookCount > 0) {
+            throw new BusinessException(ErrorCode.PUBLISHER_HAS_BOOKS, id, bookCount);
+        }
+
+        publisherRepository.deleteById(id);
+    }
+}
+```
+
+#### 원리 : 메서드마다 볼 점
+
+- `getAllPublishers` → 목록에는 책 수만 필요하다. `getBooks().size()`로 책을 다 꺼내 세지 않고 `countByPublisherId`로 숫자만 받는다. 다만 출판사마다 count 쿼리가 1번씩 나간다(4곳이면 1 + 4번). 수업 `DepartmentService`는 이것도 줄이려고 `GROUP BY` 쿼리 한 번으로 학과와 학생 수를 같이 가져왔다. 과제 DTO에는 그 방식용 메서드가 없어서 `fromEntityWithCount`를 그대로 썼다.
+- `getPublisherById` → `Response.fromEntity`가 `getBooks()`를 꺼내니까, 출판사 + 책 + 상세를 쿼리 한 번에 가져오는 `findByIdWithBooks`로 꺼낸다.
+- `getPublisherByName` → `findByName`은 페치 조인이 아니라서 `getBooks()` 할 때 SELECT가 따로 나간다. 동작은 한다. 수업처럼 `findByNameWithBooks`를 만들면 줄일 수 있지만 다이어그램에 없어서 그냥 뒀다.
+- `updatePublisher`의 "이름 중복(자신 제외)" → 앞 조건 `!원래이름.equals(새이름)`이 "이름을 바꾸려는 거냐"다. 이름을 그대로 두고 주소만 고치면 검사를 건너뛴다. 그래서 자기 이름에 걸려 409가 나는 일이 없다. 2-4 ISBN 검사와 같은 모양이다.
+- `deletePublisher` → `cascade = ALL` 때문에 그냥 지우면 책과 상세까지 다 지워진다. 지우기 전에 `countByPublisherId`로 세서 1권이라도 있으면 409다. `%s` 두 자리에 `id`와 `bookCount`가 들어가 "Cannot delete publisher with id: 1. It has 2 books"가 된다.
+
+---
+
+#### 7. BookService : 출판사 연결
+
+2-4 BookService에서 바뀐 곳만
+
+```java
+    private final PublisherRepository publisherRepository;   // 필드 추가
+
+    // getBookById : 상세 + 출판사까지 한 번에
+    Book book = bookRepository.findByIdWithAllDetails(id)
+
+    // 새 메서드 : 출판사별 도서 목록. 출판사가 없으면 404
+    public List<BookDTO.Response> getBooksByPublisherId(Long publisherId) {
+        if (!publisherRepository.existsById(publisherId)) {
+            throw new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                    "Publisher", "id", publisherId);
+        }
+        return bookRepository.findByPublisherId(publisherId)
+                .stream()
+                .map(BookDTO.Response::fromEntity)
+                .toList();
+    }
+
+    // createBook : ISBN 검사 다음에
+    Publisher publisher = publisherRepository.findById(request.getPublisherId())
+            .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                    "Publisher", "id", request.getPublisherId()));
+
+    Book book = Book.builder()
+            // … title, author, isbn, price, publishDate
+            .publisher(publisher)          // 끈 연결
+            .build();
+
+    // updateBook : 기본 칸 setter 다음에
+    Publisher publisher = publisherRepository.findById(request.getPublisherId())
+            .orElseThrow(() -> new BusinessException(ErrorCode.RESOURCE_NOT_FOUND,
+                    "Publisher", "id", request.getPublisherId()));
+    book.setPublisher(publisher);          // 출판사 바꾸기
+```
+
+#### 원리
+
+- 신청서에는 출판사 번호만 온다. `publisherRepository.findById(번호)`로 진짜 출판사 엔티티를 꺼낸다. 없으면 404 "Publisher not found with id: 999"(문서 3.5).
+- builder에서 `.publisher(publisher)`로 이으면 끝이다. 책이 주인이라 이것만으로 DB의 `publisher_id`가 채워진다. `publisher.addBook(book)`을 써도 결과는 같다. 그건 출판사 쪽 자바 목록까지 맞추는 거라, 저장하고 끝나는 흐름에서는 없어도 된다.
+- 수정은 `publisherId`가 `@NotNull`이라 늘 들어온다. 찾아서 `setPublisher`로 바꿔 끼우면 DB에서도 바뀐다.
+- `getBooksByPublisherId`는 출판사가 없으면 빈 목록 `[]` 대신 404를 낸다. "그 출판사에 책이 0권"과 "그런 출판사가 없음"을 구별하려고.
+- `getAllBooks`는 그대로다. 문서 2.1 예시처럼 책 안의 출판사 `bookCount`가 `null`로 나온다.
+
+![BookService 바꾸고 실행](./images/lab2-5/06-bookservice-app-started.png)
+
+- 사진 설명 : 이번에는 러너가 `select count(*) from publishers`로 세 보고, 이미 데이터가 있어서 건너뛰었다.
+
+#### 헷갈렸던 것
+
+- `createBook`에 `.publisher(publisher)`만 넣고, 그 위에서 `publisher` 변수를 만드는 `findById` 줄을 빠뜨렸었다. 없는 변수라 빨간 줄이 났다.
+
+---
+
+#### 8. Controller
+
+```java
+@RestController
+@RequestMapping("/api/publishers")
+@RequiredArgsConstructor
+public class PublisherController {
+
+    private final PublisherService publisherService;
+    private final BookService bookService;
+
+    // 모든 출판사 (책 수 포함)
+    @GetMapping
+    public ResponseEntity<List<PublisherDTO.SimpleResponse>> getAllPublishers() {
+        List<PublisherDTO.SimpleResponse> publishers = publisherService.getAllPublishers();
+        return ResponseEntity.ok(publishers);
+    }
+
+    // ID로 출판사 (책 목록 포함)
+    @GetMapping("/{id}")
+    public ResponseEntity<PublisherDTO.Response> getPublisherById(@PathVariable Long id) {
+        PublisherDTO.Response publisher = publisherService.getPublisherById(id);
+        return ResponseEntity.ok(publisher);
+    }
+
+    // 이름으로 출판사
+    @GetMapping("/name/{name}")
+    public ResponseEntity<PublisherDTO.Response> getPublisherByName(@PathVariable String name) {
+        PublisherDTO.Response publisher = publisherService.getPublisherByName(name);
+        return ResponseEntity.ok(publisher);
+    }
+
+    // 출판사별 도서 목록
+    @GetMapping("/{id}/books")
+    public ResponseEntity<List<BookDTO.Response>> getBooksByPublisherId(@PathVariable Long id) {
+        List<BookDTO.Response> books = bookService.getBooksByPublisherId(id);
+        return ResponseEntity.ok(books);
+    }
+
+    // 출판사 등록
+    @PostMapping
+    public ResponseEntity<PublisherDTO.Response> createPublisher(
+            @Valid @RequestBody PublisherDTO.Request request) {
+        PublisherDTO.Response createdPublisher = publisherService.createPublisher(request);
+        return new ResponseEntity<>(createdPublisher, HttpStatus.CREATED);
+    }
+
+    // 출판사 수정
+    @PutMapping("/{id}")
+    public ResponseEntity<PublisherDTO.Response> updatePublisher(
+            @PathVariable Long id,
+            @Valid @RequestBody PublisherDTO.Request request) {
+        PublisherDTO.Response updatedPublisher = publisherService.updatePublisher(id, request);
+        return ResponseEntity.ok(updatedPublisher);
+    }
+
+    // 출판사 삭제 (책이 있으면 409)
+    @DeleteMapping("/{id}")
+    public ResponseEntity<Void> deletePublisher(@PathVariable Long id) {
+        publisherService.deletePublisher(id);
+        return ResponseEntity.noContent().build();
+    }
+}
+```
+
+#### 원리
+
+- **Service가 두 개** → `/api/publishers/{id}/books`는 주소는 출판사 쪽이지만 돌려주는 건 책 목록이다. 책 목록 만드는 일은 BookService 담당이라 그쪽을 부른다. 수업 DepartmentController의 `/{id}/students`와 같다.
+- `/{id}`와 `/name/{name}`은 안 부딪힌다. `/name/O'Reilly Media`는 칸이 두 개이고 `/{id}`는 칸이 하나다. 스프링이 칸 수와 고정 글자(`name`)로 구별한다.
+- 이름에 띄어쓰기가 있어도 Postman이 공백을 `%20`으로 바꿔 보내고 `@PathVariable`이 원래 글자로 풀어 받는다.
+
+#### 헷갈렸던 것 : "BookController를 BookDetailController로 Rename"
+
+- 강사님 레포의 `StudentDetailController`는 주소가 `@RequestMapping("/api/students/detail")`이다. 1:1까지 만든 옛 컨트롤러를 이름과 주소만 바꿔 남겨 두고, `/api/students`에는 새 StudentController를 따로 둔 것이다.
+- 수업 레포 `student_department_2-3`는 그렇게 안 하고 `StudentController` 하나를 고쳐 썼다.
+- 2-5에서 필요한 책 주소는 2-4 BookController에 이미 다 있고, 출판사 연결은 Service와 DTO가 한다. 그래서 수업 레포처럼 **BookController는 그대로 두고 PublisherController만 새로** 만들었다. 문서대로 하면 같은 기능이 `/api/books`와 `/api/books/detail` 두 주소로 생길 뿐이다.
+
+![PublisherController 넣고 실행](./images/lab2-5/07-publishercontroller-app-started.png)
+
+---
+
+#### 9. Postman 확인 (문서 23개 + 덤 2개)
+
+문서 예상 응답과 하나씩 맞춰 봤다. 상태 코드와 메시지는 전부 같고, 다른 곳은 아래 표의 "다른 점"뿐이다.
+
+| 문서 | 메서드 · 주소 | 결과 | 다른 점 |
+|---|---|---|---|
+| 1.1 | GET `/api/publishers` | 200, 4곳, `bookCount` 모두 2 | - |
+| 1.2 | GET `/api/publishers/1` | 200, 책 7, 8번 | - |
+| 1.3 | GET `/api/publishers/name/O'Reilly Media` | 200, 책 1, 2번 | - |
+| 1.4 | GET `/api/publishers/2/books` | 200, 2권 | 책 안 출판사에 `"bookCount": null` 줄이 있음 |
+| 1.5 | POST `/api/publishers` (Wiley) | 201, id 5, `books: []` | - |
+| 1.6 | PUT `/api/publishers/5` | 200, John Wiley & Sons | - |
+| 1.7 | DELETE `/api/publishers/5` | 204 | - |
+| (덤) | DELETE `/api/publishers/5` 다시 | 404 | 문서에 없음 |
+| 1.8 | DELETE `/api/publishers/1` | 409, "… It has 2 books" | - |
+| 2.1 | GET `/api/books` | 200, 8권 | - |
+| 2.2 | GET `/api/books/1` | 200 | `"bookCount": null` 줄 |
+| 2.3 | GET `/api/books/isbn/978-0134685991` | 200 | `"bookCount": null` 줄 |
+| 2.4 | GET `/api/books/search/author?author=Joshua` | 200, 1권 | `"bookCount": null` 줄 |
+| 2.5 | GET `/api/books/search/title?title=Complete` | 200, 1권 | `"bookCount": null` 줄 |
+| 2.6 | POST `/api/books` (상세 포함) | 201, 책 id 9 | 상세 id 8 (문서는 9) |
+| 2.7 | POST `/api/books` (상세 제외) | 201, 책 id 10, `detail: null` | - |
+| 2.8 | PUT `/api/books/9` | 200, (Updated), 48000 | 상세 id 8 (문서는 9) |
+| 2.9 | DELETE `/api/books/9` | 204 | - |
+| (덤) | DELETE `/api/books/9` 다시 | 404 | 문서에 없음 |
+| 3.1 | GET `/api/publishers/999` | 404 | - |
+| 3.2 | GET `/api/books/999` | 404 | - |
+| 3.3 | POST `/api/publishers` (O'Reilly Media) | 409 | - |
+| 3.4 | POST `/api/books` (isbn 중복) | 409 | - |
+| 3.5 | POST `/api/books` (`publisherId` 999) | 404 | - |
+| 3.6 | POST `/api/books` (빈 값들) | 400, 에러 5개 | publishDate 에러 없음, message 문구 다름 |
+
+#### 다른 점이 생긴 이유
+
+- **`"bookCount": null` 줄** : 책 영수증 안의 출판사는 count 없는 `fromEntity`로 만들어서 늘 `null`이다. 문서 2.1 예시에는 이 줄이 찍혀 있는데, 1.4와 2.2~2.8 예시에는 아예 없다. 문서 예시끼리 서로 안 맞는 것이고, 내 응답은 gist 코드가 만드는 그대로다. 문서처럼 숨기려면 `@JsonInclude(JsonInclude.Include.NON_NULL)`을 붙이면 되지만, 그러면 이번엔 2.1 예시와 달라져서 그대로 뒀다.
+- **상세 id 8** : 러너 샘플 8권 중 마지막 The Pragmatic Programmer는 상세가 없다. 그래서 상세 표에는 1~7번만 있었고, 새 상세는 자동 증가로 8번을 받았다. 문서 예시는 상세 번호를 책 번호와 같게 적어 둔 것이다. DB가 붙이는 번호라 틀린 게 아니다.
+- **3.6 publishDate 에러 없음** : 문서의 `"2025-12-31"`은 문서를 만든 2024년에는 미래였지만 지금(2026-12)은 과거라 `@PastOrPresent`를 통과한다. 미래 날짜(예: `"2027-12-31"`)로 보내면 문서처럼 6개가 다 나온다.
+- **3.6 message** : 문서는 `"Validation Failed"`, 내 것은 `"입력항목 검증 오류"`. 2-2 때 가져온 수업 Advice의 문구라서다. `errors` 안 문구는 같다.
+
+#### 강사님 추천 테스트 시퀀스와 비교
+
+| 추천 순서 | 내가 한 순서 |
+|---|---|
+| 1. 기존 데이터 확인 (1.1, 2.1) | 1.1은 처음, 2.1은 출판사 쪽을 다 하고 나서 |
+| 2. 출판사 생성 후 조회 (1.5 → 1.2, 1.3) | 기존 출판사 1.2, 1.3을 먼저 조회하고 1.5 생성 |
+| 3. 도서 생성 후 조회 (2.6, 2.7 → 2.2, 2.3) | 기존 책 2.2, 2.3을 먼저 조회하고 2.6, 2.7 생성 |
+| 4. 검색 (2.4, 2.5, 1.4) | 1.4는 출판사 쪽에서, 2.4, 2.5는 도서 쪽에서 |
+| 5. 수정 (1.6, 2.8) | 각각 생성 바로 뒤 |
+| 6. 오류 (3.1~3.6, 1.8) | 3.1, 3.2 → 1.8 → 3.3~3.6 |
+| 7. 삭제 (2.9, 1.7) | 각각 수정 바로 뒤 |
+
+- 나는 문서 번호 순서(출판사 → 도서 → 오류)로 했고, 추천 순서는 작업 종류(조회 → 생성 → 검색 → 수정 → 오류 → 삭제)로 묶여 있다.
+- 결과에는 영향이 없었다. 새로 만든 것마다 생성 → 수정 → 삭제 순서는 지켜서 번호가 문서와 같게(출판사 5, 책 9, 10) 붙었고, 오류 테스트는 지운 데이터를 안 쓴다. 끝난 뒤 DB도 똑같이 출판사 1~4, 책 1~8과 10이 남는다.
+- 추천 순서의 장점은 삭제를 맨 뒤로 미뤄서, 새로 만든 데이터를 검색·수정·오류 테스트에 끝까지 쓸 수 있다는 것이다. 예를 들어 검색 단계에서 방금 만든 Spring Boot in Action이 저자 검색에 같이 나오는지 볼 수 있다. 나는 그걸 보기 전에 지웠다.
+
+#### 사진
+
+![1.1 출판사 목록](./images/lab2-5/08-pm01-get-publishers.png)
+
+- 사진 설명 : 1.1. 4곳, `bookCount` 모두 2. 목록용 짧은 영수증이라 `books` 칸이 없다.
+
+![1.2 출판사 1번](./images/lab2-5/09-pm-1.2-get-publisher-1.png)
+
+![1.3 이름으로 조회](./images/lab2-5/10-pm-1.3-get-publisher-by-name.png)
+
+- 사진 설명 : 1.2, 1.3. 출판사 하나 조회는 `books` 목록(짧은 책 영수증)까지 나온다. 이름의 띄어쓰기와 `'`도 그대로 보냈다.
+
+![1.4 출판사별 책](./images/lab2-5/11-pm-1.4-publisher-2-books.png)
+
+- 사진 설명 : 1.4. 출판사 주소인데 돌려주는 건 책 영수증 목록이다(BookService). 책 안 출판사에 `"bookCount": null`.
+
+![1.5 출판사 등록](./images/lab2-5/12-pm-1.5-post-publisher-201.png)
+
+![1.6 출판사 수정](./images/lab2-5/13-pm-1.6-put-publisher-200.png)
+
+![1.7 출판사 삭제](./images/lab2-5/14-pm-1.7-delete-publisher-204.png)
+
+![지운 출판사 다시 삭제](./images/lab2-5/15-pm-delete-again-404.png)
+
+- 사진 설명 : 1.5 → 1.6 → 1.7. 새 출판사는 책 0권이라 `bookCount: 0`, `books: []`이고, 지울 때도 책이 없어서 204다. 한 번 더 지우니 `existsById`가 막아서 404.
+
+![1.8 책 있는 출판사 삭제](./images/lab2-5/28-pm-1.8-delete-publisher-1-409.png)
+
+- 사진 설명 : 1.8. 책 2권이 있는 출판사 1번은 409. cascade로 책이 날아가는 걸 Service가 막았다.
+
+![2.1 책 목록](./images/lab2-5/16-pm-2.1-get-books.png)
+
+![2.2 책 1번](./images/lab2-5/17-pm-2.2-get-book-1.png)
+
+![2.3 ISBN](./images/lab2-5/18-pm-2.3-get-isbn.png)
+
+![2.4 저자 검색](./images/lab2-5/19-pm-2.4-search-author.png)
+
+![2.5 제목 검색](./images/lab2-5/20-pm-2.5-search-title.png)
+
+- 사진 설명 : 2.1~2.5. 책 영수증마다 `publisher`(짧은 출판사 영수증)와 `detail`이 같이 나온다.
+
+![2.6 책 등록 (상세 포함)](./images/lab2-5/21-pm-2.6-post-book-detail-201.png)
+
+![2.7 책 등록 (상세 제외)](./images/lab2-5/22-pm-2.7-post-book-no-detail-201.png)
+
+- 사진 설명 : 2.6은 `publisherId: 4`로 Manning에 연결되고 상세 id는 8. 2.7은 상세를 안 보내서 `"detail": null`.
+
+![2.8 책 수정](./images/lab2-5/23-pm-2.8-put-book-9-200.png)
+
+![2.9 책 삭제](./images/lab2-5/24-pm-2.9-delete-book-9-204.png)
+
+![지운 책 다시 삭제](./images/lab2-5/25-pm-delete-book-again-404.png)
+
+- 사진 설명 : 2.8 → 2.9. 책 9번을 지우면 cascade로 상세 8번도 같이 지워진다. 한 번 더 지우면 404.
+
+![3.1 없는 출판사](./images/lab2-5/26-pm-3.1-publisher-999-404.png)
+
+![3.2 없는 책](./images/lab2-5/27-pm-3.2-book-999-404.png)
+
+![3.3 출판사 이름 중복](./images/lab2-5/29-pm-3.3-dup-publisher-409.png)
+
+![3.4 ISBN 중복](./images/lab2-5/30-pm-3.4-dup-isbn-409.png)
+
+![3.5 없는 출판사로 책 등록](./images/lab2-5/31-pm-3.5-wrong-publisher-404.png)
+
+- 사진 설명 : 3.5는 ISBN 검사(통과) → 출판사 찾기(999번 없음) 순서로 가다가 404에서 멈췄다. 책은 저장되지 않았다.
+
+![3.6 입력 검사](./images/lab2-5/32-pm-3.6-validation-400.png)
+
+- 사진 설명 : 3.6. 빈 제목, 빈 저자, 이상한 isbn, 음수 가격, `publisherId: null`에 각각 에러 문구가 붙어 400. 날짜는 지금 기준 과거라 통과했다.
+
+---
+
+#### 정리 : 2-4와 2-5 비교
+
+| | 2-4 | 2-5 |
+|---|---|---|
+| 관계 | Book - BookDetail (1:1) | Publisher - Book (1:N), 1:1은 그대로 |
+| 주인 | BookDetail (`book_id`) | Book (`publisher_id`) |
+| 반대쪽 칸 | `BookDetail bookDetail` 하나 | `List<Book> books` 목록 |
+| 엔티티 메서드 | 없음 (Service가 양쪽 연결) | `addBook`, `removeBook` (연관관계 편의 메서드) |
+| 책 등록 | 상세만 연결 | 출판사 번호로 출판사를 찾아 연결 (없으면 404) |
+| 영수증 | Response 하나 + 상세 | 하나 조회용 Response, 목록용 SimpleResponse로 나눔 |
+| 삭제 | 책 지우면 상세도 같이 (cascade) | 책 있는 출판사는 삭제 거부 (409) |
+| 샘플 데이터 | Postman으로 직접 등록 | CommandLineRunner가 앱 켤 때 자동 등록 |
+| 테스트 DB | MariaDB (`replace = NONE`) | H2 (`database-platform` 줄 삭제) |
 
 </details>
